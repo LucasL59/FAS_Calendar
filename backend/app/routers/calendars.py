@@ -366,11 +366,13 @@ async def trigger_sync(
         raise HTTPException(status_code=409, detail="同步正在進行中")
 
     success = await sync_service.sync_calendars()
+    error = _cache_service.error_message if _cache_service else None
 
-    if success:
-        return {"message": "同步完成", "success": True}
-    else:
-        raise HTTPException(status_code=500, detail="同步失敗")
+    if not success:
+        raise HTTPException(status_code=500, detail=error or "同步失敗")
+    if error:
+        return {"message": error, "success": False}
+    return {"message": "同步完成", "success": True}
 
 
 @router.get("/sync/status", response_model=SyncStatus)

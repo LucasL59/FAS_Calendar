@@ -4,7 +4,7 @@
 """
 
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Dict, Optional
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
@@ -64,11 +64,18 @@ class SyncService:
             self._cache_service.set_users(users)
 
             # 取得行事曆資料
-            calendars = await self._graph_service.get_team_calendars(
+            calendars, errors = await self._graph_service.get_team_calendars(
                 user_emails, start_date, end_date
             )
 
             # 儲存到快取
+            self._cache_service.keep_last_good(errors)
+            if errors:
+                self._cache_service.error_message = self._describe(errors, len(user_emails))
+                logger.error(self._cache_service.error_message)
+            if not calendars:
+                # 全部失敗：不更新最後同步時間，避免看起來像剛同步過
+                return False
             self._cache_service.set_calendars(calendars)
 
             total_events = sum(len(events) for events in calendars.values())
@@ -84,6 +91,15 @@ class SyncService:
 
         finally:
             self._cache_service.is_syncing = False
+
+    @staticmethod
+    def _describe(errors: Dict[str, str], total: int) -> str:
+        """給使用者看的錯誤說明"""
+        reasons = "、".join(sorted(set(errors.values())))
+        if len(errors) == total:
+            return f"同步失敗：{reasons}（畫面若有行程，是上次成功的資料）"
+        names = "、".join(email.split("@")[0] for email in errors)
+        return f"部分同步失敗（{names}）：{reasons}，這些人若有行程，是上次成功的資料"
 
     def start_scheduler(self) -> None:
         """啟動排程器"""
