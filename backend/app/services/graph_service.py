@@ -2,7 +2,7 @@
 
 import asyncio
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 import httpx
@@ -195,9 +195,10 @@ class GraphService:
         user_emails: List[str],
         start_date: datetime,
         end_date: datetime,
-    ) -> Dict[str, List[CalendarEvent]]:
-        """批次取得多位使用者的行事曆"""
+    ) -> Tuple[Dict[str, List[CalendarEvent]], Dict[str, str]]:
+        """批次取得多位使用者的行事曆；回傳 (成功的行事曆, 失敗的使用者與原因)"""
         calendars: Dict[str, List[CalendarEvent]] = {}
+        errors: Dict[str, str] = {}
 
         tasks = [
             self.get_user_calendar(email, start_date, end_date)
@@ -209,11 +210,23 @@ class GraphService:
         for email, result in zip(user_emails, results):
             if isinstance(result, Exception):
                 logger.error(f"取得 {email} 行事曆失敗: {result}")
-                calendars[email] = []
+                errors[email] = self._failure_reason(result)
             else:
                 calendars[email] = result
 
-        return calendars
+        return calendars, errors
+
+    @staticmethod
+    def _failure_reason(error: BaseException) -> str:
+        """轉成可對外顯示的原因（原始錯誤含應用程式 ID、網址，只寫進日誌）"""
+        text = str(error)
+        if "AADSTS7000222" in text:
+            return "Azure 用戶端密碼已過期"
+        if "AADSTS" in text:
+            return "Azure 登入失敗"
+        if isinstance(error, httpx.HTTPStatusError):
+            return f"Microsoft Graph 回應 {error.response.status_code}"
+        return "讀取失敗"
 
     async def get_users_info(self, user_emails: List[str]) -> List[UserInfo]:
         tasks = [self.get_user_info(email) for email in user_emails]

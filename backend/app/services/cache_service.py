@@ -4,7 +4,7 @@
 """
 
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional
+from typing import Dict, Iterable, List, Optional
 
 from cachetools import TTLCache
 from loguru import logger
@@ -26,6 +26,9 @@ class CacheService:
         self._calendar_cache: TTLCache = TTLCache(maxsize=100, ttl=cache_ttl)
         self._user_cache: TTLCache = TTLCache(maxsize=100, ttl=cache_ttl * 4)  # 使用者資訊快取更久
 
+        # 每位使用者上次成功的行事曆；讀取失敗時沿用，不受 TTL 影響
+        self._last_good: Dict[str, List[CalendarEvent]] = {}
+
         # 同步狀態
         self._last_sync: Optional[datetime] = None
         self._is_syncing: bool = False
@@ -44,10 +47,17 @@ class CacheService:
         for email, events in calendars.items():
             cache_key = f"calendar:{email}"
             self._calendar_cache[cache_key] = events
+            self._last_good[email] = events
             logger.debug(f"快取 {email} 的 {len(events)} 個事件")
 
         self._last_sync = datetime.now(self._timezone)
         logger.info(f"已快取 {len(calendars)} 位使用者的行事曆")
+
+    def keep_last_good(self, emails: Iterable[str]) -> None:
+        """讀取失敗的使用者沿用上次成功的行事曆；從未成功過的不寫入"""
+        for email in emails:
+            if email in self._last_good:
+                self._calendar_cache[f"calendar:{email}"] = self._last_good[email]
 
     def get_calendar(self, email: str) -> Optional[List[CalendarEvent]]:
         """
@@ -164,5 +174,6 @@ class CacheService:
         """清除所有快取"""
         self._calendar_cache.clear()
         self._user_cache.clear()
+        self._last_good.clear()
         self._last_sync = None
         logger.info("已清除所有快取")
