@@ -63,9 +63,10 @@ class SyncService:
             users = await self._graph_service.get_users_info(user_emails)
             self._cache_service.set_users(users)
 
-            # 取得行事曆資料
+            # 取得行事曆資料（沿用剛查到的顯示名稱，省下每人一次 /users 往返）
+            display_names = {user.email: user.display_name for user in users}
             calendars, errors = await self._graph_service.get_team_calendars(
-                user_emails, start_date, end_date
+                user_emails, start_date, end_date, display_names
             )
 
             # 儲存到快取

@@ -108,10 +108,11 @@ class GraphService:
         email: str,
         start_date: datetime,
         end_date: datetime,
+        display_name: Optional[str] = None,
     ) -> List[CalendarEvent]:
-        """取得單一使用者的行事曆事件"""
+        """取得單一使用者的行事曆事件；有帶顯示名稱就不再查一次使用者"""
         try:
-            user_name = (await self.get_user_info(email)).display_name
+            user_name = display_name or (await self.get_user_info(email)).display_name
 
             start_str = start_date.strftime("%Y-%m-%dT%H:%M:%S")
             end_str = end_date.strftime("%Y-%m-%dT%H:%M:%S")
@@ -195,13 +196,17 @@ class GraphService:
         user_emails: List[str],
         start_date: datetime,
         end_date: datetime,
+        display_names: Optional[Dict[str, str]] = None,
     ) -> Tuple[Dict[str, List[CalendarEvent]], Dict[str, str]]:
         """批次取得多位使用者的行事曆；回傳 (成功的行事曆, 失敗的使用者與原因)"""
         calendars: Dict[str, List[CalendarEvent]] = {}
         errors: Dict[str, str] = {}
+        display_names = display_names or {}
 
         tasks = [
-            self.get_user_calendar(email, start_date, end_date)
+            self.get_user_calendar(
+                email, start_date, end_date, display_names.get(email)
+            )
             for email in user_emails
         ]
 
