@@ -40,32 +40,39 @@ def init_services(
     _oncall_service = oncall_service
 
 
+def _fallback_users(user_emails: List[str]) -> List[UserInfo]:
+    """快取為空時回傳基本使用者資訊"""
+    return [
+        UserInfo(email=email, display_name=email.split("@")[0], color="#3174ad")
+        for email in user_emails
+    ]
+
+
+def _require_service(service, name: str):
+    """服務未初始化時回傳 500，否則回傳服務本身"""
+    if service is None:
+        raise HTTPException(status_code=500, detail=f"{name} 服務未初始化")
+    return service
+
+
 def get_graph_service() -> GraphService:
     """取得 Graph 服務"""
-    if _graph_service is None:
-        raise HTTPException(status_code=500, detail="Graph 服務未初始化")
-    return _graph_service
+    return _require_service(_graph_service, "Graph")
 
 
 def get_cache_service() -> CacheService:
     """取得快取服務"""
-    if _cache_service is None:
-        raise HTTPException(status_code=500, detail="快取服務未初始化")
-    return _cache_service
+    return _require_service(_cache_service, "快取")
 
 
 def get_sync_service() -> SyncService:
     """取得同步服務"""
-    if _sync_service is None:
-        raise HTTPException(status_code=500, detail="同步服務未初始化")
-    return _sync_service
+    return _require_service(_sync_service, "同步")
 
 
 def get_oncall_service() -> OnCallService:
     """取得值班服務"""
-    if _oncall_service is None:
-        raise HTTPException(status_code=500, detail="值班服務未初始化")
-    return _oncall_service
+    return _require_service(_oncall_service, "值班")
 
 
 @router.get("/calendars/events", response_model=CalendarEventResponse)
@@ -77,14 +84,7 @@ async def get_events(
     cache_service: CacheService = Depends(get_cache_service),
     oncall_service: OnCallService = Depends(get_oncall_service),
 ):
-    """
-    取得行事曆事件
-
-    - **start**: 開始日期 (ISO 8601 格式)
-    - **end**: 結束日期 (ISO 8601 格式)
-    - **users**: 使用者信箱 (逗號分隔)，留空則取得所有人
-    """
-    # 決定要查詢的使用者
+    """取得行事曆事件"""
     if users:
         user_emails = [email.strip() for email in users.split(",") if email.strip()]
     else:
@@ -97,57 +97,36 @@ async def get_events(
             users=[],
         )
 
-    # 從快取取得資料
     calendars = cache_service.get_all_calendars(user_emails)
     user_infos = cache_service.get_users(user_emails)
 
     # 如果快取為空，回傳空資料 (等待同步)
     if not calendars:
         logger.warning("快取為空，請等待同步完成")
-        # 建立基本使用者資訊
-        user_infos = [
-            UserInfo(email=email, display_name=email.split("@")[0], color="#3174ad")
-            for email in user_emails
-        ]
         return CalendarEventResponse(
             lastSync=None,
             calendars={email: [] for email in user_emails},
-            users=user_infos,
+            users=_fallback_users(user_emails),
             oncallEvents=[],
         )
 
-    # 篩選日期範圍
-    if start or end:
-        filtered_calendars = {}
-        for email, events in calendars.items():
-            filtered_events = []
-            for event in events:
-                event_start = event.start.date_time
-                event_end = event.end.date_time
-
-                # 檢查是否在範圍內
-                if start and event_end < start:
-                    continue
-                if end and event_start > end:
-                    continue
-
-                filtered_events.append(event)
-            filtered_calendars[email] = filtered_events
-        calendars = filtered_calendars
+    def in_range(event: CalendarEvent) -> bool:
+        """檢查事件是否在查詢範圍內"""
+        if start and event.end.date_time < start:
+            return False
+        if end and event.start.date_time > end:
+            return False
+        return True
 
     oncall_events = oncall_service.get_all_events(user_infos)
 
+    # 篩選日期範圍
     if start or end:
-        filtered_oncall: List[CalendarEvent] = []
-        for event in oncall_events:
-            event_start = event.start.date_time
-            event_end = event.end.date_time
-            if start and event_end < start:
-                continue
-            if end and event_start > end:
-                continue
-            filtered_oncall.append(event)
-        oncall_events = filtered_oncall
+        calendars = {
+            email: [e for e in events if in_range(e)]
+            for email, events in calendars.items()
+        }
+        oncall_events = [e for e in oncall_events if in_range(e)]
 
     return CalendarEventResponse(
         lastSync=cache_service.last_sync,
@@ -173,10 +152,7 @@ async def get_oncall(
     user_emails = settings.user_email_list
     user_infos = cache_service.get_users(user_emails)
     if not user_infos:
-        user_infos = [
-            UserInfo(email=email, display_name=email.split("@")[0], color="#3174ad")
-            for email in user_emails
-        ]
+        user_infos = _fallback_users(user_emails)
 
     if year is not None and month is not None:
         return oncall_service.get_oncall_events(year, month, user_infos)
@@ -193,16 +169,7 @@ async def get_availability(
     settings: Settings = Depends(get_settings),
     cache_service: CacheService = Depends(get_cache_service),
 ):
-    """
-    查詢空檔時段
-
-    找出所有指定使用者都有空的時段
-
-    - **start**: 開始日期 (ISO 8601 格式)
-    - **end**: 結束日期 (ISO 8601 格式)
-    - **duration**: 會議時長 (分鐘)，預設 60 分鐘
-    - **users**: 使用者信箱 (逗號分隔)，留空則查詢所有人
-    """
+    """查詢空檔時段：找出所有指定使用者都有空的時段"""
     try:
         tz = settings.timezone_info
 
@@ -214,11 +181,9 @@ async def get_availability(
                 localized = dt.astimezone(tz)
             return localized.replace(tzinfo=None)
 
-        # 轉為台灣時區後移除 timezone 資訊，以確保比較一致
         start_naive = to_local_naive(start)
         end_naive = to_local_naive(end)
-        
-        # 決定要查詢的使用者
+
         if users:
             user_emails = [email.strip() for email in users.split(",") if email.strip()]
         else:
@@ -227,7 +192,6 @@ async def get_availability(
         if not user_emails:
             return AvailabilityResponse(slots=[], checkedUsers=[])
 
-        # 從快取取得資料
         calendars = cache_service.get_all_calendars(user_emails)
 
         if not calendars:
@@ -240,20 +204,12 @@ async def get_availability(
                 # 只考慮忙碌和暫定的事件
                 if event.show_as in ["busy", "tentative", "oof"]:
                     # 確保 datetime 是 naive (無 timezone)
-                    event_start = event.start.date_time
-                    event_end = event.end.date_time
-                    
-                    if event_start.tzinfo:
-                        event_start = event_start.replace(tzinfo=None)
-                    if event_end.tzinfo:
-                        event_end = event_end.replace(tzinfo=None)
+                    event_start = event.start.date_time.replace(tzinfo=None)
+                    event_end = event.end.date_time.replace(tzinfo=None)
 
                     # 確保在查詢範圍內
                     if event_end > start_naive and event_start < end_naive:
-                        busy_slots.append((
-                            max(event_start, start_naive),
-                            min(event_end, end_naive),
-                        ))
+                        busy_slots.append((max(event_start, start_naive), min(event_end, end_naive)))
 
         # 合併重疊的忙碌時段
         busy_slots.sort(key=lambda x: x[0])
@@ -274,6 +230,14 @@ async def get_availability(
         work_end_hour = 18
 
         current = start_naive
+
+        # 起點早於現在時改從下一個 30 分鐘刻度開始，避免回傳已過去時段
+        now_naive = datetime.now(tz).replace(tzinfo=None)
+        if current < now_naive:
+            current = now_naive.replace(second=0, microsecond=0) + timedelta(
+                minutes=30 - now_naive.minute % 30
+            )
+
         busy_index = 0
 
         while current < end_naive:
@@ -294,7 +258,6 @@ async def get_availability(
                 )
                 continue
 
-            # 檢查是否與忙碌時段重疊
             while busy_index < len(merged_busy) and merged_busy[busy_index][1] <= current:
                 busy_index += 1
 
@@ -303,7 +266,6 @@ async def get_availability(
                 current = merged_busy[busy_index][1]
                 continue
 
-            # 計算可用時段結束時間
             slot_end = current + duration_delta
 
             # 確保不超過工作時間
@@ -314,12 +276,10 @@ async def get_availability(
                 )
                 continue
 
-            # 確保不與忙碌時段重疊
             if busy_index < len(merged_busy) and slot_end > merged_busy[busy_index][0]:
                 current = merged_busy[busy_index][1]
                 continue
 
-            # 找到一個空檔
             available_slots.append(AvailabilitySlot(
                 start=current,
                 end=slot_end,
@@ -349,10 +309,7 @@ async def get_users(
 
     # 如果快取為空，回傳基本資訊
     if not users:
-        users = [
-            UserInfo(email=email, display_name=email.split("@")[0], color="#3174ad")
-            for email in user_emails
-        ]
+        users = _fallback_users(user_emails)
 
     return users
 
