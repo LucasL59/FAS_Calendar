@@ -41,7 +41,6 @@ def init_services(
 
 
 def _fallback_users(user_emails: List[str]) -> List[UserInfo]:
-    """快取為空時回傳基本使用者資訊"""
     return [
         UserInfo(email=email, display_name=email.split("@")[0], color="#3174ad")
         for email in user_emails
