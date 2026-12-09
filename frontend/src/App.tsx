@@ -620,7 +620,7 @@ function App() {
                 initialDate={viewAnchorDate}
                 focusDate={focusDate ?? undefined}
                 view={calendarView}
-                colorOverrides={userColorOverrides}
+                userColorMap={userColorMap}
                 selectedEventId={selectedEventId}
                 onDateRangeChange={handleDateRangeChange}
                 onEventClick={handleEventClick}

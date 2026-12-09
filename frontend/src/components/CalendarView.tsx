@@ -90,7 +90,7 @@ interface CalendarViewProps {
   initialDate?: Date;
   focusDate?: Date;
   view: 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay' | 'listWeek';
-  colorOverrides?: Record<string, string>;
+  userColorMap: Record<string, string>;
   selectedEventId?: string;
   onDateRangeChange: (range: DateRange, activeDate?: Date) => void;
   onEventClick?: (event: CalendarEvent, anchor?: EventAnchorRect) => void;
@@ -109,7 +109,7 @@ export function CalendarView({
   initialDate,
   focusDate,
   view,
-  colorOverrides = {},
+  userColorMap,
   selectedEventId,
   onDateRangeChange,
   onEventClick,
@@ -131,15 +131,6 @@ export function CalendarView({
   }, []);
   const [calendarViewportHeight, setCalendarViewportHeight] = useState<number | null>(null);
   const [monthWeekRowCount, setMonthWeekRowCount] = useState(6);
-
-  // 建立使用者顏色對照表
-  const userColorMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    users.forEach((user) => {
-      map[user.email] = colorOverrides[user.email] ?? user.color;
-    });
-    return map;
-  }, [users, colorOverrides]);
 
   // 轉換為 FullCalendar 事件格式
   const events: FullCalendarEvent[] = useMemo(() => {
