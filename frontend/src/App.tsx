@@ -29,8 +29,6 @@ function App() {
   const [hasUserSelectionInitialized, setHasUserSelectionInitialized] = useState(false);
   const [showHolidays, setShowHolidays] = useState(true); // 預設顯示假日
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
-  const [selectedEventKey, setSelectedEventKey] = useState<string | null>(null);
-  const [selectedEventColor, setSelectedEventColor] = useState<string | null>(null);
   const [eventAnchorRect, setEventAnchorRect] = useState<EventAnchorRect | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [focusDate, setFocusDate] = useState<Date | null>(null);
@@ -119,6 +117,9 @@ function App() {
     return map;
   }, [users, userColorOverrides]);
 
+  const selectedEventId = selectedEvent ? `${selectedEvent.userEmail}-${selectedEvent.id}` : undefined;
+  const selectedEventColor = selectedEvent ? userColorMap[selectedEvent.userEmail] ?? '#1a73e8' : '#1a73e8';
+
   const sidebarMobileClass = sidebarOpen
     ? 'translate-x-0 opacity-100 pointer-events-auto'
     : '-translate-x-full opacity-0 pointer-events-none';
@@ -160,10 +161,8 @@ function App() {
   }, [updateCalendarTitle]);
   const handleEventClick = useCallback((event: CalendarEvent, anchor?: EventAnchorRect) => {
     setSelectedEvent(event);
-    setSelectedEventKey(`${event.userEmail}-${event.id}`);
-    setSelectedEventColor(userColorMap[event.userEmail] ?? '#1a73e8');
     setEventAnchorRect(anchor ?? null);
-  }, [userColorMap]);
+  }, []);
   const handleSync = useCallback(() => triggerSync(), [triggerSync]);
   const syncBusy = isSyncing || Boolean(syncStatus?.isSyncing);
   const syncErrorMessage = syncStatus?.errorMessage?.trim() || null;
@@ -175,12 +174,6 @@ function App() {
       [email]: color,
     }));
   }, []);
-
-  useEffect(() => {
-    if (selectedEvent) {
-      setSelectedEventColor(userColorMap[selectedEvent.userEmail] ?? '#1a73e8');
-    }
-  }, [selectedEvent, userColorMap]);
 
   // 鍵盤快捷鍵
   useKeyboardShortcuts({
@@ -628,7 +621,7 @@ function App() {
                 focusDate={focusDate ?? undefined}
                 view={calendarView}
                 colorOverrides={userColorOverrides}
-                selectedEventId={selectedEventKey ?? undefined}
+                selectedEventId={selectedEventId}
                 onDateRangeChange={handleDateRangeChange}
                 onEventClick={handleEventClick}
                 onCalendarReady={(api) => {
@@ -662,12 +655,10 @@ function App() {
       {/* 事件詳情 */}
       <EventDetailModal
         event={selectedEvent}
-        highlightColor={selectedEventColor ?? '#1a73e8'}
+        highlightColor={selectedEventColor}
         anchorRect={eventAnchorRect}
         onClose={() => {
           setSelectedEvent(null);
-          setSelectedEventKey(null);
-          setSelectedEventColor(null);
           setEventAnchorRect(null);
         }}
       />
