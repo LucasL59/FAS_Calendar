@@ -74,6 +74,18 @@ export function AvailabilityFinder({
     }
   };
 
+  // 以該時段開啟 Outlook Web 建立事件頁
+  const openSlotInOutlook = (slot: AvailabilitySlot) => {
+    const params = new URLSearchParams({
+      startdt: new Date(slot.start).toISOString(),
+      enddt: new Date(slot.end).toISOString(),
+    });
+    window.open(
+      `https://outlook.office.com/calendar/0/deeplink/compose?${params.toString()}`,
+      '_blank'
+    );
+  };
+
   // 格式化時段顯示
   const formatSlot = (slot: AvailabilitySlot) => {
     const start = new Date(slot.start);
@@ -272,7 +284,7 @@ export function AvailabilityFinder({
           ) : (
             <div className="space-y-4">
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                找到 {data?.slots?.length || 0} 個可用時段
+                找到 {data?.slots?.length || 0} 個可用時段，點擊時段可在 Outlook 建立會議
               </p>
               {Object.entries(groupedSlots).map(([dateKey, slots]) => (
                 <div key={dateKey}>
@@ -283,9 +295,12 @@ export function AvailabilityFinder({
                     {slots.map((slot, idx) => {
                       const { timeStr } = formatSlot(slot);
                       return (
-                        <div
+                        <button
                           key={idx}
-                          className="flex items-center justify-between px-4 py-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl hover:bg-green-100 dark:hover:bg-green-900/30 transition-colors cursor-pointer"
+                          type="button"
+                          onClick={() => openSlotInOutlook(slot)}
+                          title="在 Outlook 建立此時段的會議"
+                          className="w-full flex items-center justify-between px-4 py-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl hover:bg-green-100 dark:hover:bg-green-900/30 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
                         >
                           <div className="flex items-center gap-3">
                             <div className="w-2 h-2 bg-green-500 rounded-full" />
@@ -294,7 +309,7 @@ export function AvailabilityFinder({
                           <span className="text-sm text-gray-500 dark:text-gray-400">
                             {slot.durationMinutes} 分鐘
                           </span>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
