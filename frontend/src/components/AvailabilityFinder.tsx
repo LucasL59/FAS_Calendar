@@ -3,7 +3,7 @@
  * 尋找所有選定成員的共同可用時段
  */
 
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { X, Clock, Users, Calendar, ChevronDown, Check } from 'lucide-react';
 import { format, addDays, startOfDay, endOfDay } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
@@ -97,8 +97,23 @@ export function AvailabilityFinder({
     return groups;
   }, [data?.slots]);
 
+  // Esc 關閉彈窗
+  useEffect(() => {
+    const handleKeyDown = (keyboardEvent: KeyboardEvent) => {
+      if (keyboardEvent.key === 'Escape') {
+        keyboardEvent.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+      onClick={onClose}
+    >
       <div
         className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[85vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
