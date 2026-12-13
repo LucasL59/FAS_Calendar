@@ -6,7 +6,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from loguru import logger
 
-from ..config import Settings, get_settings
+from ..config import Settings, get_settings, split_csv
 from ..models import (
     AvailabilityResponse,
     AvailabilitySlot,
@@ -85,7 +85,7 @@ async def get_events(
 ):
     """取得行事曆事件"""
     if users:
-        user_emails = [email.strip() for email in users.split(",") if email.strip()]
+        user_emails = split_csv(users)
     else:
         user_emails = settings.user_email_list
 
@@ -184,7 +184,7 @@ async def get_availability(
         end_naive = to_local_naive(end)
 
         if users:
-            user_emails = [email.strip() for email in users.split(",") if email.strip()]
+            user_emails = split_csv(users)
         else:
             user_emails = settings.user_email_list
 

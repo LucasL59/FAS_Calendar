@@ -3,7 +3,9 @@
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock
+from zoneinfo import ZoneInfo
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -11,6 +13,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
+from app.config import Settings  # noqa: E402
 from app.routers.calendars import (  # noqa: E402
     _fallback_users,
     get_cache_service,
@@ -23,6 +26,11 @@ _EMAILS = ["alice@example.com", "bob@example.com"]
 _EXPECTED = [
     ("alice@example.com", "alice", "#3174ad"),
     ("bob@example.com", "bob", "#3174ad"),
+]
+_QUERY_EMAILS = ["carol@example.com", "dave@example.com"]
+_QUERY_EXPECTED = [
+    ("carol@example.com", "carol", "#3174ad"),
+    ("dave@example.com", "dave", "#3174ad"),
 ]
 
 
@@ -43,6 +51,7 @@ def _client():
 
     settings = MagicMock()
     settings.user_email_list = list(_EMAILS)
+    settings.timezone_info = ZoneInfo("Asia/Taipei")
 
     cache = MagicMock()
     cache.last_sync = None
@@ -98,3 +107,101 @@ def test_get_oncall_empty_cache_passes_fallback_users():
     assert response.status_code == 200
     assert response.json() == []
     assert _rows(seen["users"]) == _EXPECTED
+
+
+def test_users_query_parsing_matches_events_and_availability():
+    client, _oncall = _client()
+    users = " carol@example.com, ,dave@example.com "
+    availability_params = {
+        "start": "2026-11-30T00:00:00",
+        "end": "2026-11-30T23:59:59",
+        "users": users,
+    }
+
+    with client:
+        events_response = client.get("/api/calendars/events", params={"users": users})
+        availability_response = client.get(
+            "/api/calendars/availability", params=availability_params
+        )
+
+    assert events_response.status_code == 200
+    assert availability_response.status_code == 200
+    assert _rows(events_response.json()["users"]) == _QUERY_EXPECTED
+    assert availability_response.json()["checkedUsers"] == _QUERY_EMAILS
+
+
+def test_availability_without_users_uses_settings_list():
+    client, _oncall = _client()
+    params = {"start": "2026-11-30T00:00:00", "end": "2026-11-30T23:59:59"}
+
+    with client:
+        response = client.get("/api/calendars/availability", params=params)
+
+    assert response.status_code == 200
+    assert response.json()["checkedUsers"] == _EMAILS
+
+
+def test_events_empty_users_query_uses_settings_list():
+    client, _oncall = _client()
+
+    with client:
+        response = client.get("/api/calendars/events", params={"users": ""})
+
+    assert response.status_code == 200
+    assert _rows(response.json()["users"]) == _EXPECTED
+
+
+@pytest.mark.parametrize("users", [" ", ",,,"])
+def test_events_blank_users_query_returns_empty(users):
+    client, _oncall = _client()
+
+    with client:
+        response = client.get("/api/calendars/events", params={"users": users})
+
+    assert response.status_code == 200
+    assert response.json()["users"] == []
+    assert response.json()["calendars"] == {}
+
+
+def test_availability_empty_users_query_uses_settings_list():
+    client, _oncall = _client()
+    params = {
+        "start": "2026-11-30T00:00:00",
+        "end": "2026-11-30T23:59:59",
+        "users": "",
+    }
+
+    with client:
+        response = client.get("/api/calendars/availability", params=params)
+
+    assert response.status_code == 200
+    assert response.json()["checkedUsers"] == _EMAILS
+
+
+@pytest.mark.parametrize("users", [" ", ",,,"])
+def test_availability_blank_users_query_returns_empty(users):
+    client, _oncall = _client()
+    params = {
+        "start": "2026-11-30T00:00:00",
+        "end": "2026-11-30T23:59:59",
+        "users": users,
+    }
+
+    with client:
+        response = client.get("/api/calendars/availability", params=params)
+
+    assert response.status_code == 200
+    assert response.json()["slots"] == []
+    assert response.json()["checkedUsers"] == []
+
+
+def test_settings_csv_parsing_rules():
+    assert Settings(user_emails="").user_email_list == []
+    assert Settings(allowed_origins="").allowed_origin_list == ["*"]
+
+    settings = Settings(
+        user_emails=" alice@example.com, ,bob@example.com ",
+        allowed_origins=" http://a.test, ,http://b.test ",
+    )
+    assert settings.user_email_list == _EMAILS
+    assert settings.allowed_origin_list == ["http://a.test", "http://b.test"]
