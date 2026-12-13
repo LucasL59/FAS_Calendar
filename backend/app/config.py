@@ -10,6 +10,13 @@ from zoneinfo import ZoneInfo
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def split_csv(value: str) -> List[str]:
+    """將逗號分隔字串解析為去除空白後的非空項目清單"""
+    if not value:
+        return []
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
 class Settings(BaseSettings):
     """應用程式設定"""
 
@@ -50,16 +57,14 @@ class Settings(BaseSettings):
     @property
     def user_email_list(self) -> List[str]:
         """取得使用者信箱清單"""
-        if not self.user_emails:
-            return []
-        return [email.strip() for email in self.user_emails.split(",") if email.strip()]
+        return split_csv(self.user_emails)
 
     @property
     def allowed_origin_list(self) -> List[str]:
         """取得允許的 CORS 來源清單"""
         if not self.allowed_origins:
             return ["*"]
-        return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
+        return split_csv(self.allowed_origins)
 
     @property
     def is_azure_configured(self) -> bool:
@@ -81,7 +86,7 @@ class Settings(BaseSettings):
             return ZoneInfo("Asia/Taipei")
 
 
-@lru_cache
+@lru_cache()
 def get_settings() -> Settings:
     """取得設定單例"""
     return Settings()
