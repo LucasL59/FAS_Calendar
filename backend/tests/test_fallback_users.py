@@ -1,6 +1,7 @@
 """空快取時，三個端點的預設使用者必須是信箱前綴與 #3174ad。"""
 
 import sys
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import MagicMock
 from zoneinfo import ZoneInfo
@@ -14,6 +15,7 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.config import Settings  # noqa: E402
+from app.models.calendar import CalendarEvent, DateTimeInfo, UserInfo  # noqa: E402
 from app.routers.calendars import (  # noqa: E402
     _fallback_users,
     get_cache_service,
@@ -45,7 +47,7 @@ def _rows(users):
     ]
 
 
-def _client():
+def _client(cached_users=None, oncall_events=None):
     app = FastAPI()
     app.include_router(router)
 
@@ -55,11 +57,11 @@ def _client():
 
     cache = MagicMock()
     cache.last_sync = None
-    cache.get_users.return_value = []
+    cache.get_users.return_value = cached_users or []
     cache.get_all_calendars.return_value = {}
 
     oncall = MagicMock()
-    oncall.get_all_events.return_value = []
+    oncall.get_all_events.return_value = oncall_events or []
 
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_cache_service] = lambda: cache
@@ -88,6 +90,37 @@ def test_get_events_empty_cache_returns_fallback_users():
     body = response.json()
     assert _rows(body["users"]) == _EXPECTED
     assert body["calendars"] == {email: [] for email in _EMAILS}
+
+
+def test_get_events_empty_calendars_keeps_cached_users_and_oncall():
+    cached_users = [
+        UserInfo(email="alice@example.com", display_name="Alice Chen", color="#e81123"),
+        UserInfo(email="bob@example.com", display_name="Bob Lin", color="#107c10"),
+    ]
+    oncall_event = CalendarEvent(
+        id="oncall-1",
+        subject="值班｜Alice Chen",
+        start=DateTimeInfo(date_time=datetime(2026, 12, 1)),
+        end=DateTimeInfo(date_time=datetime(2026, 12, 8)),
+        is_all_day=True,
+        user_email="alice@example.com",
+        user_name="Alice Chen",
+    )
+    client, oncall = _client(cached_users=cached_users, oncall_events=[oncall_event])
+
+    with client:
+        response = client.get("/api/calendars/events")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert _rows(body["users"]) == [
+        ("alice@example.com", "Alice Chen", "#e81123"),
+        ("bob@example.com", "Bob Lin", "#107c10"),
+    ]
+    assert body["calendars"] == {email: [] for email in _EMAILS}
+    assert [event["id"] for event in body["oncallEvents"]] == ["oncall-1"]
+    assert body["oncallEvents"][0]["userName"] == "Alice Chen"
+    assert oncall.get_all_events.call_args[0][0] == cached_users
 
 
 def test_get_oncall_empty_cache_passes_fallback_users():
