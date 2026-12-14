@@ -47,6 +47,15 @@ def _fallback_users(user_emails: List[str]) -> List[UserInfo]:
     ]
 
 
+def _users_with_fallback(user_emails: List[str], cached_users: List[UserInfo]) -> List[UserInfo]:
+    """以快取使用者為主，缺少的補上信箱前綴與預設顏色"""
+    cached_by_email = {user.email.lower(): user for user in cached_users}
+    return [
+        cached_by_email.get(user.email.lower(), user)
+        for user in _fallback_users(user_emails)
+    ]
+
+
 def _require_service(service, name: str):
     """服務未初始化時回傳 500，否則回傳服務本身"""
     if service is None:
@@ -99,16 +108,6 @@ async def get_events(
     calendars = cache_service.get_all_calendars(user_emails)
     user_infos = cache_service.get_users(user_emails)
 
-    # 如果快取為空，回傳空資料 (等待同步)
-    if not calendars:
-        logger.warning("快取為空，請等待同步完成")
-        return CalendarEventResponse(
-            lastSync=None,
-            calendars={email: [] for email in user_emails},
-            users=_fallback_users(user_emails),
-            oncallEvents=[],
-        )
-
     def in_range(event: CalendarEvent) -> bool:
         """檢查事件是否在查詢範圍內"""
         if start and event.end.date_time < start:
@@ -116,6 +115,20 @@ async def get_events(
         if end and event.start.date_time > end:
             return False
         return True
+
+    # 如果行事曆快取為空，回傳空行事曆 (等待同步)，但保留已知使用者與值班行程
+    if not calendars:
+        response_users = _users_with_fallback(user_emails, user_infos)
+        oncall_events = oncall_service.get_all_events(response_users)
+        if start or end:
+            oncall_events = [e for e in oncall_events if in_range(e)]
+        logger.warning("快取為空，請等待同步完成")
+        return CalendarEventResponse(
+            lastSync=None,
+            calendars={email: [] for email in user_emails},
+            users=response_users,
+            oncallEvents=oncall_events,
+        )
 
     oncall_events = oncall_service.get_all_events(user_infos)
 
