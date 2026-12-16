@@ -1,4 +1,4 @@
-"""get_availability 不回傳已過去時段的測試"""
+"""get_availability 空檔計算的測試"""
 
 import asyncio
 import sys
@@ -49,6 +49,9 @@ class _FakeCacheService:
     def get_all_calendars(self, emails):
         return {email: [] for email in emails}
 
+    def get_users(self, emails):
+        return []
+
 
 class _BusyCacheService:
     """a@example.com 在 15:00-16:45 有跨過「現在」(16:00) 的忙碌事件"""
@@ -61,16 +64,73 @@ class _BusyCacheService:
         )
         return {emails[0]: [busy], emails[1]: []}
 
+    def get_users(self, emails):
+        return []
 
-def _query(start: datetime, end: datetime, duration: int = 60, cache_service=None):
+
+class _CachedUserCacheService(_FakeCacheService):
+    """a@example.com 在快取中有顯示名稱"""
+
+    def get_users(self, emails):
+        if "a@example.com" not in {email.lower() for email in emails}:
+            return []
+        return [
+            SimpleNamespace(
+                email="a@example.com",
+                display_name="值班小明",
+                color="#3174ad",
+            )
+        ]
+
+
+class _FakeOnCallService:
+    """預設沒有任何值班行程"""
+
+    def get_all_events(self, users):
+        return []
+
+
+class _OnCallBusyService:
+    """a@example.com 在 2026-12-01 全天值班"""
+
+    def __init__(self):
+        self.users_seen = []
+
+    def get_all_events(self, users):
+        self.users_seen = users
+        oncall_user = next(
+            (user for user in users if user.email.lower() == "a@example.com"),
+            None,
+        )
+        display_name = oncall_user.display_name if oncall_user else "a"
+        return [
+            SimpleNamespace(
+                show_as="busy",
+                start=SimpleNamespace(date_time=datetime(2026, 12, 1, 0, 0, tzinfo=_TAIPEI_TZ)),
+                end=SimpleNamespace(date_time=datetime(2026, 12, 2, 0, 0, tzinfo=_TAIPEI_TZ)),
+                user_email="a@example.com",
+                user_name=display_name,
+            )
+        ]
+
+
+def _query(
+    start: datetime,
+    end: datetime,
+    duration: int = 60,
+    cache_service=None,
+    oncall_service=None,
+    users=None,
+):
     return asyncio.run(
         calendars_module.get_availability(
             start=start,
             end=end,
             duration=duration,
-            users=None,
+            users=users,
             settings=_FakeSettings(),
             cache_service=cache_service or _FakeCacheService(),
+            oncall_service=oncall_service or _FakeOnCallService(),
         )
     )
 
@@ -163,3 +223,41 @@ def test_busy_slot_covering_now_is_skipped(monkeypatch):
     ]
     assert today_slots[0].start == datetime(2026, 11, 30, 16, 45)
     assert today_slots[0].end == datetime(2026, 11, 30, 17, 45)
+
+
+def test_oncall_day_blocks_common_availability(monkeypatch):
+    """其中一位參與者全天值班時，該日不應回傳共同空檔"""
+    monkeypatch.setattr(calendars_module, "datetime", _FixedDateTime)
+    oncall_service = _OnCallBusyService()
+
+    response = _query(
+        start=datetime(2026, 12, 1, 0, 0),
+        end=datetime(2026, 12, 1, 23, 59),
+        cache_service=_CachedUserCacheService(),
+        oncall_service=oncall_service,
+    )
+
+    assert response.slots == []
+    assert [(user.email, user.display_name) for user in oncall_service.users_seen] == [
+        ("a@example.com", "值班小明"),
+        ("b@example.com", "b"),
+    ]
+
+
+def test_oncall_of_unselected_user_does_not_block_availability(monkeypatch):
+    """未納入查詢成員的值班行程不應影響其他人的空檔"""
+    monkeypatch.setattr(calendars_module, "datetime", _FixedDateTime)
+    oncall_service = _OnCallBusyService()
+
+    response = _query(
+        start=datetime(2026, 12, 1, 0, 0),
+        end=datetime(2026, 12, 1, 23, 59),
+        cache_service=_CachedUserCacheService(),
+        oncall_service=oncall_service,
+        users="b@example.com",
+    )
+
+    assert response.slots
+    assert response.slots[0].start == datetime(2026, 12, 1, 9, 0)
+    assert response.slots[0].end == datetime(2026, 12, 1, 10, 0)
+    assert [user.email for user in oncall_service.users_seen] == ["b@example.com"]
