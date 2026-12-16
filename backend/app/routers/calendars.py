@@ -177,6 +177,7 @@ async def get_availability(
     users: Optional[str] = Query(None, description="使用者信箱 (逗號分隔)"),
     settings: Settings = Depends(get_settings),
     cache_service: CacheService = Depends(get_cache_service),
+    oncall_service: OnCallService = Depends(get_oncall_service),
 ):
     """查詢空檔時段：找出所有指定使用者都有空的時段"""
     try:
@@ -206,9 +207,19 @@ async def get_availability(
         if not calendars:
             return AvailabilityResponse(slots=[], checkedUsers=user_emails)
 
-        # 收集所有忙碌時段
+        selected_emails = {email.lower() for email in user_emails}
+        user_infos = cache_service.get_users(user_emails)
+        response_users = _users_with_fallback(user_emails, user_infos)
+        oncall_events = [
+            event
+            for event in oncall_service.get_all_events(response_users)
+            if event.user_email.lower() in selected_emails
+        ]
+
+        # 收集所有忙碌時段 (含值班行程)
         busy_slots: List[tuple] = []
-        for email, events in calendars.items():
+        event_groups = list(calendars.values()) + [oncall_events]
+        for events in event_groups:
             for event in events:
                 # 只考慮忙碌和暫定的事件
                 if event.show_as in ["busy", "tentative", "oof"]:
