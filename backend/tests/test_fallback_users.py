@@ -47,7 +47,7 @@ def _rows(users):
     ]
 
 
-def _client(cached_users=None, oncall_events=None):
+def _client(cached_users=None, oncall_events=None, calendars=None, last_sync=None):
     app = FastAPI()
     app.include_router(router)
 
@@ -56,9 +56,9 @@ def _client(cached_users=None, oncall_events=None):
     settings.timezone_info = ZoneInfo("Asia/Taipei")
 
     cache = MagicMock()
-    cache.last_sync = None
+    cache.last_sync = last_sync
     cache.get_users.return_value = cached_users or []
-    cache.get_all_calendars.return_value = {}
+    cache.get_all_calendars.return_value = calendars if calendars is not None else {}
 
     oncall = MagicMock()
     oncall.get_all_events.return_value = oncall_events or []
@@ -120,6 +120,70 @@ def test_get_events_empty_calendars_keeps_cached_users_and_oncall():
     assert body["calendars"] == {email: [] for email in _EMAILS}
     assert [event["id"] for event in body["oncallEvents"]] == ["oncall-1"]
     assert body["oncallEvents"][0]["userName"] == "Alice Chen"
+    assert oncall.get_all_events.call_args[0][0] == cached_users
+
+
+def test_get_events_cached_events_filters_calendars_and_oncall():
+    cached_users = [
+        UserInfo(email="alice@example.com", display_name="Alice Chen", color="#e81123"),
+        UserInfo(email="bob@example.com", display_name="Bob Lin", color="#107c10"),
+    ]
+
+    def event(event_id, start, end):
+        return CalendarEvent(
+            id=event_id,
+            subject=event_id,
+            start=DateTimeInfo(date_time=start),
+            end=DateTimeInfo(date_time=end),
+            is_all_day=False,
+            user_email="alice@example.com",
+            user_name="Alice Chen",
+        )
+
+    calendar_in = event(
+        "calendar-in", datetime(2026, 12, 2, 10), datetime(2026, 12, 2, 11)
+    )
+    calendar_before = event(
+        "calendar-before", datetime(2026, 12, 1, 10), datetime(2026, 12, 1, 11)
+    )
+    calendar_after = event(
+        "calendar-after", datetime(2026, 12, 4, 10), datetime(2026, 12, 4, 11)
+    )
+    oncall_in = event(
+        "oncall-in", datetime(2026, 12, 2, 9), datetime(2026, 12, 2, 18)
+    )
+    oncall_out = event(
+        "oncall-out", datetime(2026, 12, 4, 9), datetime(2026, 12, 4, 18)
+    )
+    last_sync = datetime(2026, 12, 1, 12)
+    client, oncall = _client(
+        cached_users=cached_users,
+        oncall_events=[oncall_in, oncall_out],
+        calendars={
+            "alice@example.com": [calendar_in, calendar_before, calendar_after],
+            "bob@example.com": [],
+        },
+        last_sync=last_sync,
+    )
+
+    with client:
+        response = client.get(
+            "/api/calendars/events",
+            params={"start": "2026-12-02T00:00:00", "end": "2026-12-03T00:00:00"},
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["lastSync"] == "2026-12-01T12:00:00"
+    assert _rows(body["users"]) == [
+        ("alice@example.com", "Alice Chen", "#e81123"),
+        ("bob@example.com", "Bob Lin", "#107c10"),
+    ]
+    assert [event["id"] for event in body["calendars"]["alice@example.com"]] == [
+        "calendar-in"
+    ]
+    assert body["calendars"]["bob@example.com"] == []
+    assert [event["id"] for event in body["oncallEvents"]] == ["oncall-in"]
     assert oncall.get_all_events.call_args[0][0] == cached_users
 
 

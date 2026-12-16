@@ -116,21 +116,15 @@ async def get_events(
             return False
         return True
 
-    # 如果行事曆快取為空，回傳空行事曆 (等待同步)，但保留已知使用者與值班行程
-    if not calendars:
-        response_users = _users_with_fallback(user_emails, user_infos)
-        oncall_events = oncall_service.get_all_events(response_users)
-        if start or end:
-            oncall_events = [e for e in oncall_events if in_range(e)]
-        logger.warning("快取為空，請等待同步完成")
-        return CalendarEventResponse(
-            lastSync=None,
-            calendars={email: [] for email in user_emails},
-            users=response_users,
-            oncallEvents=oncall_events,
-        )
+    response_users = user_infos
+    empty_cache = not calendars
 
-    oncall_events = oncall_service.get_all_events(user_infos)
+    # 如果行事曆快取為空，回傳空行事曆 (等待同步)，但保留已知使用者與值班行程
+    if empty_cache:
+        response_users = _users_with_fallback(user_emails, user_infos)
+        calendars = {email: [] for email in user_emails}
+
+    oncall_events = oncall_service.get_all_events(response_users)
 
     # 篩選日期範圍
     if start or end:
@@ -140,10 +134,13 @@ async def get_events(
         }
         oncall_events = [e for e in oncall_events if in_range(e)]
 
+    if empty_cache:
+        logger.warning("快取為空，請等待同步完成")
+
     return CalendarEventResponse(
-        lastSync=cache_service.last_sync,
+        lastSync=None if empty_cache else cache_service.last_sync,
         calendars=calendars,
-        users=user_infos,
+        users=response_users,
         oncallEvents=oncall_events,
     )
 
