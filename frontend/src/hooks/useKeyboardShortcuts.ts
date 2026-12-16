@@ -11,6 +11,8 @@ interface KeyboardShortcutsOptions {
   onViewChange: (view: 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay' | 'listWeek') => void;
   onToggleSidebar?: () => void;
   onOpenAvailabilityFinder?: () => void;
+  onFocusSearch?: () => void;
+  onOpenKeyboardHelp?: () => void;
   enabled?: boolean;
 }
 
@@ -33,6 +35,8 @@ export function useKeyboardShortcuts({
   onViewChange,
   onToggleSidebar,
   onOpenAvailabilityFinder,
+  onFocusSearch,
+  onOpenKeyboardHelp,
   enabled = true,
 }: KeyboardShortcutsOptions) {
   const handleKeyDown = useCallback(
@@ -114,17 +118,20 @@ export function useKeyboardShortcuts({
         case '/':
           // 聚焦搜尋框
           event.preventDefault();
-          const searchInput = document.querySelector<HTMLInputElement>(
-            'input[placeholder*="搜尋"]'
-          );
-          searchInput?.focus();
+          onFocusSearch?.();
+          break;
+
+        case '?':
+          // 顯示快捷鍵說明
+          event.preventDefault();
+          onOpenKeyboardHelp?.();
           break;
 
         default:
           break;
       }
     },
-    [calendarApi, onViewChange, onToggleSidebar, onOpenAvailabilityFinder]
+    [calendarApi, onViewChange, onToggleSidebar, onOpenAvailabilityFinder, onFocusSearch, onOpenKeyboardHelp]
   );
 
   useEffect(() => {

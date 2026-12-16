@@ -175,12 +175,19 @@ function App() {
     }));
   }, []);
 
+  const focusSearchInput = useCallback(() => {
+    setIsSearchExpanded(true);
+    setTimeout(() => searchInputRef.current?.focus(), 50);
+  }, []);
+
   // 鍵盤快捷鍵
   useKeyboardShortcuts({
     calendarApi: calendarApiRef.current,
     onViewChange: setCalendarView,
     onToggleSidebar: () => setSidebarOpen((prev) => !prev),
     onOpenAvailabilityFinder: () => setShowAvailabilityFinder(true),
+    onFocusSearch: focusSearchInput,
+    onOpenKeyboardHelp: () => setShowKeyboardHelp(true),
   });
 
   // 深色模式切換
@@ -449,10 +456,7 @@ function App() {
               </div>
             ) : (
               <button
-                onClick={() => {
-                  setIsSearchExpanded(true);
-                  setTimeout(() => searchInputRef.current?.focus(), 50);
-                }}
+                onClick={focusSearchInput}
                 className="p-2 hover:bg-gray-100 rounded-full transition-colors"
                 aria-label="搜尋"
               >
