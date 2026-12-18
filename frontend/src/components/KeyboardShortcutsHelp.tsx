@@ -21,6 +21,7 @@ const SHORTCUTS = [
   { key: '[', description: '切換側邊欄' },
   { key: 'F', description: '開啟空檔查詢' },
   { key: '/', description: '聚焦搜尋框' },
+  { key: '?', description: '顯示快捷鍵說明' },
   { key: 'Esc', description: '關閉彈窗 / 取消焦點' },
 ];
 
