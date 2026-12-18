@@ -37,6 +37,7 @@ class GraphService:
         self._access_token: Optional[str] = None
         self._token_expires: Optional[datetime] = None
         self._timezone: ZoneInfo = self._settings.timezone_info
+        self._timezone_name = self._settings.timezone
 
     async def _get_access_token(self) -> str:
         if self._access_token and self._token_expires:
@@ -73,8 +74,8 @@ class GraphService:
         headers = {
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
-            # 讓 Graph 以台灣時區回傳
-            "Prefer": 'outlook.timezone="Asia/Taipei"',
+            # 讓 Graph 以設定時區回傳
+            "Prefer": f'outlook.timezone="{self._timezone_name}"',
         }
 
         response = await client.request(method, url, headers=headers, **kwargs)
@@ -162,11 +163,11 @@ class GraphService:
                             subject=event.get("subject") or "(無標題)",
                             start=DateTimeInfo(
                                 dateTime=start_dt,
-                                timeZone=start_info.get("timeZone", "Asia/Taipei"),
+                                timeZone=start_info.get("timeZone", self._timezone_name),
                             ),
                             end=DateTimeInfo(
                                 dateTime=end_dt,
-                                timeZone=end_info.get("timeZone", "Asia/Taipei"),
+                                timeZone=end_info.get("timeZone", self._timezone_name),
                             ),
                             location=Location(displayName=location_name),
                             showAs=show_as,
