@@ -188,6 +188,7 @@ function App() {
     onOpenAvailabilityFinder: () => setShowAvailabilityFinder(true),
     onFocusSearch: focusSearchInput,
     onOpenKeyboardHelp: () => setShowKeyboardHelp(true),
+    enabled: !showAvailabilityFinder && !showKeyboardHelp,
   });
 
   // 深色模式切換
