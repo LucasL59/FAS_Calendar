@@ -6,6 +6,9 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+from fastapi import HTTPException
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.routers import calendars as calendars_module  # noqa: E402
@@ -121,7 +124,15 @@ def _query(
     cache_service=None,
     oncall_service=None,
     users=None,
+    work_start_hour=None,
+    work_end_hour=None,
 ):
+    work_hour_params = {}
+    if work_start_hour is not None:
+        work_hour_params["work_start_hour"] = work_start_hour
+    if work_end_hour is not None:
+        work_hour_params["work_end_hour"] = work_end_hour
+
     return asyncio.run(
         calendars_module.get_availability(
             start=start,
@@ -131,6 +142,7 @@ def _query(
             settings=_FakeSettings(),
             cache_service=cache_service or _FakeCacheService(),
             oncall_service=oncall_service or _FakeOnCallService(),
+            **work_hour_params,
         )
     )
 
@@ -261,3 +273,77 @@ def test_oncall_of_unselected_user_does_not_block_availability(monkeypatch):
     assert response.slots[0].start == datetime(2026, 12, 1, 9, 0)
     assert response.slots[0].end == datetime(2026, 12, 1, 10, 0)
     assert [user.email for user in oncall_service.users_seen] == ["b@example.com"]
+
+
+def test_custom_work_end_includes_evening_slots(monkeypatch):
+    """工作時間延長到 20:00 時，18:00 後仍應回傳空檔"""
+    monkeypatch.setattr(calendars_module, "datetime", _FixedDateTime)
+
+    response = _query(
+        start=datetime(2026, 12, 1, 0, 0),
+        end=datetime(2026, 12, 1, 23, 59),
+        work_end_hour=20,
+    )
+
+    assert response.slots
+    assert response.slots[-1].start == datetime(2026, 12, 1, 19, 0)
+    assert response.slots[-1].end == datetime(2026, 12, 1, 20, 0)
+
+
+def test_custom_work_start_includes_early_slots(monkeypatch):
+    """工作開始時間提前到 08:00 時，09:00 前應回傳空檔"""
+    monkeypatch.setattr(calendars_module, "datetime", _FixedDateTime)
+
+    response = _query(
+        start=datetime(2026, 12, 1, 0, 0),
+        end=datetime(2026, 12, 1, 23, 59),
+        work_start_hour=8,
+    )
+
+    assert response.slots
+    assert response.slots[0].start == datetime(2026, 12, 1, 8, 0)
+    assert response.slots[0].end == datetime(2026, 12, 1, 9, 0)
+
+
+def test_work_end_midnight_includes_final_slot(monkeypatch):
+    """工作結束時間可設為 24:00，最後一個時段應跨到次日 00:00"""
+    monkeypatch.setattr(calendars_module, "datetime", _FixedDateTime)
+
+    response = _query(
+        start=datetime(2026, 12, 1, 0, 0),
+        end=datetime(2026, 12, 1, 23, 59),
+        work_start_hour=23,
+        work_end_hour=24,
+    )
+
+    assert response.slots
+    assert response.slots[-1].start == datetime(2026, 12, 1, 23, 0)
+    assert response.slots[-1].end == datetime(2026, 12, 2, 0, 0)
+
+
+def test_query_start_must_be_before_end(monkeypatch):
+    """查詢開始時間晚於或等於結束時間時回傳 400"""
+    monkeypatch.setattr(calendars_module, "datetime", _FixedDateTime)
+
+    with pytest.raises(HTTPException) as exc_info:
+        _query(
+            start=datetime(2026, 12, 1, 23, 59),
+            end=datetime(2026, 12, 1, 0, 0),
+        )
+
+    assert exc_info.value.status_code == 400
+
+
+def test_work_start_must_be_before_work_end(monkeypatch):
+    """工作開始時間晚於或等於結束時間時回傳 400"""
+    monkeypatch.setattr(calendars_module, "datetime", _FixedDateTime)
+
+    with pytest.raises(HTTPException) as exc_info:
+        _query(
+            start=datetime(2026, 12, 1, 0, 0),
+            end=datetime(2026, 12, 1, 23, 59),
+            work_start_hour=18,
+            work_end_hour=18,
+        )
+
+    assert exc_info.value.status_code == 400

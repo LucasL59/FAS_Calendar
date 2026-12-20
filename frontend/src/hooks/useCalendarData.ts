@@ -53,11 +53,20 @@ export function useAvailability(
   end: Date,
   duration: number = 60,
   users?: string[],
-  enabled: boolean = true
+  enabled: boolean = true,
+  workStartHour: number = 9,
+  workEndHour: number = 18
 ) {
   return useQuery({
-    queryKey: ['availability', start, end, duration, users],
-    queryFn: () => calendarApi.getAvailability(start, end, duration, users),
+    queryKey: ['availability', start, end, duration, users, workStartHour, workEndHour],
+    queryFn: () => calendarApi.getAvailability(
+      start,
+      end,
+      duration,
+      users,
+      workStartHour,
+      workEndHour
+    ),
     enabled,
     staleTime: 2 * 60 * 1000,
   });

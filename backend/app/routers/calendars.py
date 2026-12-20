@@ -175,11 +175,18 @@ async def get_availability(
     end: datetime = Query(..., description="結束日期"),
     duration: int = Query(60, description="會議時長 (分鐘)"),
     users: Optional[str] = Query(None, description="使用者信箱 (逗號分隔)"),
+    work_start_hour: int = 9,
+    work_end_hour: int = 18,
     settings: Settings = Depends(get_settings),
     cache_service: CacheService = Depends(get_cache_service),
     oncall_service: OnCallService = Depends(get_oncall_service),
 ):
     """查詢空檔時段：找出所有指定使用者都有空的時段"""
+    if not (0 <= work_start_hour <= 23) or not (1 <= work_end_hour <= 24):
+        raise HTTPException(status_code=400, detail="工作時間必須介於 00:00 與 24:00 之間")
+    if work_start_hour >= work_end_hour:
+        raise HTTPException(status_code=400, detail="工作開始時間必須早於結束時間")
+
     try:
         tz = settings.timezone_info
 
@@ -193,6 +200,9 @@ async def get_availability(
 
         start_naive = to_local_naive(start)
         end_naive = to_local_naive(end)
+
+        if start_naive >= end_naive:
+            raise HTTPException(status_code=400, detail="開始日期必須早於結束日期")
 
         if users:
             user_emails = split_csv(users)
@@ -245,10 +255,6 @@ async def get_availability(
         available_slots: List[AvailabilitySlot] = []
         duration_delta = timedelta(minutes=duration)
 
-        # 工作時間設定 (9:00 - 18:00)
-        work_start_hour = 9
-        work_end_hour = 18
-
         current = start_naive
 
         # 起點早於現在時改從下一個 30 分鐘刻度開始，避免回傳已過去時段
@@ -289,7 +295,12 @@ async def get_availability(
             slot_end = current + duration_delta
 
             # 確保不超過工作時間
-            day_end = current.replace(hour=work_end_hour, minute=0, second=0, microsecond=0)
+            if work_end_hour == 24:
+                day_end = current.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(
+                    days=1
+                )
+            else:
+                day_end = current.replace(hour=work_end_hour, minute=0, second=0, microsecond=0)
             if slot_end > day_end:
                 current = (current + timedelta(days=1)).replace(
                     hour=work_start_hour, minute=0, second=0, microsecond=0
@@ -313,6 +324,8 @@ async def get_availability(
             slots=available_slots[:50],  # 最多回傳 50 個時段
             checkedUsers=user_emails,
         )
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"查詢空檔時發生錯誤: {e}")
         raise HTTPException(status_code=500, detail=f"查詢空檔失敗: {str(e)}")
