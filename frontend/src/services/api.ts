@@ -73,17 +73,23 @@ export const calendarApi = {
    * @param end 結束日期
    * @param duration 會議時長 (分鐘)
    * @param users 使用者信箱 (選填)
+   * @param workStartHour 每日工作開始小時
+   * @param workEndHour 每日工作結束小時
    */
   getAvailability: async (
     start: Date,
     end: Date,
     duration: number = 60,
-    users?: string[]
+    users?: string[],
+    workStartHour: number = 9,
+    workEndHour: number = 18
   ): Promise<AvailabilityResponse> => {
     const params = new URLSearchParams({
       start: start.toISOString(),
       end: end.toISOString(),
       duration: duration.toString(),
+      work_start_hour: workStartHour.toString(),
+      work_end_hour: workEndHour.toString(),
     });
     if (users && users.length > 0) params.append('users', users.join(','));
 

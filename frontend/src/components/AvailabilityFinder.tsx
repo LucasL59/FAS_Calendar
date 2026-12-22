@@ -31,6 +31,11 @@ const DATE_RANGE_OPTIONS = [
   { value: 30, label: '未來 30 天' },
 ];
 
+const WORK_START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+const WORK_END_HOURS = Array.from({ length: 24 }, (_, index) => index + 1);
+
+const formatWorkHour = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+
 export function AvailabilityFinder({
   users,
   selectedUsers,
@@ -39,6 +44,8 @@ export function AvailabilityFinder({
 }: AvailabilityFinderProps) {
   const [duration, setDuration] = useState(60);
   const [daysAhead, setDaysAhead] = useState(7);
+  const [workStartHour, setWorkStartHour] = useState(9);
+  const [workEndHour, setWorkEndHour] = useState(18);
   const [checkedUsers, setCheckedUsers] = useState<string[]>(selectedUsers);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
 
@@ -55,7 +62,9 @@ export function AvailabilityFinder({
     dateRange.end,
     duration,
     checkedUsers,
-    checkedUsers.length > 0
+    checkedUsers.length > 0,
+    workStartHour,
+    workEndHour
   );
 
   // 切換使用者選取
@@ -234,6 +243,41 @@ export function AvailabilityFinder({
             </div>
           </div>
 
+          {/* 工作時間 */}
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 flex items-center gap-2">
+              <Clock className="w-4 h-4" />
+              每日工作時間
+            </label>
+            <div className="flex items-center gap-2">
+              <select
+                value={workStartHour}
+                onChange={(event) => setWorkStartHour(Number(event.target.value))}
+                aria-label="工作開始時間"
+                className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                {WORK_START_HOURS.map((hour) => (
+                  <option key={hour} value={hour} disabled={hour >= workEndHour}>
+                    {formatWorkHour(hour)}
+                  </option>
+                ))}
+              </select>
+              <span className="text-sm text-gray-500 dark:text-gray-400">至</span>
+              <select
+                value={workEndHour}
+                onChange={(event) => setWorkEndHour(Number(event.target.value))}
+                aria-label="工作結束時間"
+                className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                {WORK_END_HOURS.map((hour) => (
+                  <option key={hour} value={hour} disabled={hour <= workStartHour}>
+                    {formatWorkHour(hour)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           {/* 日期範圍 */}
           <div>
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 flex items-center gap-2">
@@ -279,7 +323,7 @@ export function AvailabilityFinder({
             <div className="text-center py-8 text-gray-500 dark:text-gray-400">
               <Calendar className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
               <p>在此範圍內找不到共同空檔</p>
-              <p className="text-sm mt-1">試試延長查詢範圍或減少參與者</p>
+              <p className="text-sm mt-1">試試調整工作時間、延長查詢範圍或減少參與者</p>
             </div>
           ) : (
             <div className="space-y-4">
