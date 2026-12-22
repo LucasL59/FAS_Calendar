@@ -255,6 +255,12 @@ async def get_availability(
         available_slots: List[AvailabilitySlot] = []
         duration_delta = timedelta(minutes=duration)
 
+        def _at_clock(day: datetime, hour: int) -> datetime:
+            """取得指定日期的整點時刻，24:00 會正規化為隔日 00:00"""
+            return day.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(
+                hours=hour
+            )
+
         current = start_naive
 
         # 起點早於現在時改從下一個 30 分鐘刻度開始，避免回傳已過去時段
@@ -269,19 +275,15 @@ async def get_availability(
         while current < end_naive:
             # 跳過非工作時間
             if current.hour < work_start_hour:
-                current = current.replace(hour=work_start_hour, minute=0, second=0, microsecond=0)
+                current = _at_clock(current, work_start_hour)
                 continue
             if current.hour >= work_end_hour:
-                current = (current + timedelta(days=1)).replace(
-                    hour=work_start_hour, minute=0, second=0, microsecond=0
-                )
+                current = _at_clock(current + timedelta(days=1), work_start_hour)
                 continue
 
             # 跳過週末
             if current.weekday() >= 5:  # 週六=5, 週日=6
-                current = (current + timedelta(days=1)).replace(
-                    hour=work_start_hour, minute=0, second=0, microsecond=0
-                )
+                current = _at_clock(current + timedelta(days=1), work_start_hour)
                 continue
 
             while busy_index < len(merged_busy) and merged_busy[busy_index][1] <= current:
@@ -295,16 +297,9 @@ async def get_availability(
             slot_end = current + duration_delta
 
             # 確保不超過工作時間
-            if work_end_hour == 24:
-                day_end = current.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(
-                    days=1
-                )
-            else:
-                day_end = current.replace(hour=work_end_hour, minute=0, second=0, microsecond=0)
+            day_end = _at_clock(current, work_end_hour)
             if slot_end > day_end:
-                current = (current + timedelta(days=1)).replace(
-                    hour=work_start_hour, minute=0, second=0, microsecond=0
-                )
+                current = _at_clock(current + timedelta(days=1), work_start_hour)
                 continue
 
             if busy_index < len(merged_busy) and slot_end > merged_busy[busy_index][0]:
