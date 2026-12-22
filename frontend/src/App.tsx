@@ -242,11 +242,13 @@ function App() {
   }, [oncallEvents, viewAnchorDate]);
 
   // 搜尋篩選邏輯
+  const trimmedSearchTerm = searchTerm.trim();
+  const isSearchActive = trimmedSearchTerm.length > 0;
   const filteredCalendars = useMemo(() => {
-    if (!calendarData?.calendars || !searchTerm.trim()) {
+    if (!calendarData?.calendars || !trimmedSearchTerm) {
       return calendarData?.calendars || {};
     }
-    const term = searchTerm.toLowerCase().trim();
+    const term = trimmedSearchTerm.toLowerCase();
     const filtered: Record<string, CalendarEvent[]> = {};
     
     Object.entries(calendarData.calendars).forEach(([email, events]) => {
@@ -267,7 +269,19 @@ function App() {
     });
     
     return filtered;
-  }, [calendarData?.calendars, searchTerm, users]);
+  }, [calendarData?.calendars, trimmedSearchTerm, users]);
+
+  const searchResultCount = useMemo(() => {
+    if (!isSearchActive) return 0;
+    return Object.entries(filteredCalendars).reduce((total, [email, events]) => (
+      selectedUsers.includes(email) ? total + events.length : total
+    ), 0);
+  }, [filteredCalendars, isSearchActive, selectedUsers]);
+
+  const clearSearch = useCallback(() => {
+    setSearchTerm('');
+    setIsSearchExpanded(false);
+  }, []);
 
   const sidebarContent = useMemo(() => (
     <>
@@ -448,7 +462,7 @@ function App() {
                 />
                 <button
                   type="button"
-                  onClick={() => { setSearchTerm(''); setIsSearchExpanded(false); }}
+                  onClick={clearSearch}
                   className="p-1 hover:bg-gray-200 rounded-full transition-colors"
                   aria-label="關閉搜尋"
                 >
@@ -612,31 +626,59 @@ function App() {
               <p className="text-gray-500 font-medium animate-pulse">正在同步行事曆...</p>
             </div>
           ) : (
-            <div className="flex-1 min-h-0">
-              <CalendarView
-                calendars={filteredCalendars}
-                users={users}
-                selectedUsers={selectedUsers}
-                holidays={TAIWAN_HOLIDAYS}
-                showHolidays={showHolidays}
-                oncallEvents={oncallEvents}
-                showOncall={showOncall}
-                showLunar={showLunar}
-                initialDate={viewAnchorDate}
-                focusDate={focusDate ?? undefined}
-                view={calendarView}
-                userColorMap={userColorMap}
-                selectedEventId={selectedEventId}
-                onDateRangeChange={handleDateRangeChange}
-                onEventClick={handleEventClick}
-                onCalendarReady={(api) => {
-                  calendarApiRef.current = api;
-                  const activeDate = api.getDate();
-                  setViewAnchorDate(activeDate);
-                  setFocusDate(activeDate);
-                  updateCalendarTitle();
-                }}
-              />
+            <div className="flex-1 min-h-0 flex flex-col">
+              {isSearchActive && (
+                <div
+                  role="status"
+                  className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2 text-sm ${
+                    searchResultCount > 0
+                      ? 'border-blue-100 bg-blue-50 text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-100'
+                      : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100'
+                  }`}
+                >
+                  <span className="rounded-full bg-white/80 px-2 py-0.5 text-xs font-semibold tabular-nums dark:bg-gray-900/60">
+                    {searchResultCount} 筆結果
+                  </span>
+                  <span className="min-w-[10rem] flex-1 truncate" title={`搜尋：${trimmedSearchTerm}`}>
+                    {searchResultCount > 0
+                      ? `符合「${trimmedSearchTerm}」`
+                      : `找不到符合「${trimmedSearchTerm}」的事件`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={clearSearch}
+                    className="rounded-full border border-current px-2.5 py-1 text-xs font-medium transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:bg-gray-900/50"
+                  >
+                    清除搜尋
+                  </button>
+                </div>
+              )}
+              <div className="flex-1 min-h-0">
+                <CalendarView
+                  calendars={filteredCalendars}
+                  users={users}
+                  selectedUsers={selectedUsers}
+                  holidays={TAIWAN_HOLIDAYS}
+                  showHolidays={showHolidays}
+                  oncallEvents={oncallEvents}
+                  showOncall={showOncall}
+                  showLunar={showLunar}
+                  initialDate={viewAnchorDate}
+                  focusDate={focusDate ?? undefined}
+                  view={calendarView}
+                  userColorMap={userColorMap}
+                  selectedEventId={selectedEventId}
+                  onDateRangeChange={handleDateRangeChange}
+                  onEventClick={handleEventClick}
+                  onCalendarReady={(api) => {
+                    calendarApiRef.current = api;
+                    const activeDate = api.getDate();
+                    setViewAnchorDate(activeDate);
+                    setFocusDate(activeDate);
+                    updateCalendarTitle();
+                  }}
+                />
+              </div>
             </div>
           )}
         </main>
