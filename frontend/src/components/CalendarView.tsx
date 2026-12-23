@@ -7,7 +7,7 @@ import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import listPlugin from '@fullcalendar/list';
-import interactionPlugin from '@fullcalendar/interaction';
+import interactionPlugin, { type DateClickArg } from '@fullcalendar/interaction';
 import type {
   CalendarApi,
   EventClickArg,
@@ -92,8 +92,10 @@ interface CalendarViewProps {
   view: 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay' | 'listWeek';
   userColorMap: Record<string, string>;
   selectedEventId?: string;
+  eventDetailOpen?: boolean;
   onDateRangeChange: (range: DateRange, activeDate?: Date) => void;
   onEventClick?: (event: CalendarEvent, anchor?: EventAnchorRect) => void;
+  onCreateEvent?: (start: Date, end: Date) => void;
   onCalendarReady?: (api: CalendarApi) => void;
 }
 
@@ -111,12 +113,15 @@ export function CalendarView({
   view,
   userColorMap,
   selectedEventId,
+  eventDetailOpen = false,
   onDateRangeChange,
   onEventClick,
+  onCreateEvent,
   onCalendarReady,
 }: CalendarViewProps) {
   const calendarRef = useRef<FullCalendar>(null);
   const calendarContainerRef = useRef<HTMLDivElement>(null);
+  const suppressDateClickRef = useRef(false);
   const initialDateRef = useRef<Date>(initialDate ?? new Date());
 
   useEffect(() => {
@@ -358,6 +363,48 @@ export function CalendarView({
     [openEventDetail]
   );
 
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      suppressDateClickRef.current = false;
+      if (!eventDetailOpen && !morePopover) return;
+
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (!calendarContainerRef.current?.contains(target)) return;
+      if (target.closest('.fc-event, .fc-daygrid-more-link, .fc-popover')) return;
+
+      suppressDateClickRef.current = true;
+    };
+
+    window.addEventListener('pointerdown', handlePointerDown, true);
+    return () => window.removeEventListener('pointerdown', handlePointerDown, true);
+  }, [eventDetailOpen, morePopover]);
+
+  const handleDateClick = useCallback(
+    (arg: DateClickArg) => {
+      if (suppressDateClickRef.current) {
+        suppressDateClickRef.current = false;
+        return;
+      }
+      if (!onCreateEvent || arg.view.type === 'listWeek') return;
+
+      const target = arg.jsEvent?.target;
+      if (
+        target instanceof Element &&
+        target.closest('.fc-event, .fc-daygrid-more-link, .fc-popover')
+      ) {
+        return;
+      }
+
+      const start = arg.allDay
+        ? new Date(arg.date.getFullYear(), arg.date.getMonth(), arg.date.getDate(), 9, 0, 0, 0)
+        : arg.date;
+      const end = new Date(start.getTime() + 60 * 60 * 1000);
+      onCreateEvent(start, end);
+    },
+    [onCreateEvent]
+  );
+
   const hideDefaultMorePopovers = useCallback(() => {
     const popovers = document.querySelectorAll<HTMLDivElement>('.fc-popover.fc-more-popover');
     popovers.forEach((popover) => {
@@ -586,6 +633,7 @@ export function CalendarView({
         expandRows={true}
         events={events}
         eventClick={handleEventClick}
+        dateClick={handleDateClick}
         datesSet={handleDatesSet}
         // 格式設定
         eventTimeFormat={{

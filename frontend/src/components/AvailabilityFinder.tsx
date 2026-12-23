@@ -8,6 +8,7 @@ import { X, Clock, Users, Calendar, ChevronDown, Check } from 'lucide-react';
 import { format, addDays, startOfDay, endOfDay } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
 import { useAvailability } from '../hooks/useCalendarData';
+import { openOutlookCompose } from '../outlook';
 import type { UserInfo, AvailabilitySlot } from '../types/calendar';
 
 interface AvailabilityFinderProps {
@@ -85,14 +86,7 @@ export function AvailabilityFinder({
 
   // 以該時段開啟 Outlook Web 建立事件頁
   const openSlotInOutlook = (slot: AvailabilitySlot) => {
-    const params = new URLSearchParams({
-      startdt: new Date(slot.start).toISOString(),
-      enddt: new Date(slot.end).toISOString(),
-    });
-    window.open(
-      `https://outlook.office.com/calendar/0/deeplink/compose?${params.toString()}`,
-      '_blank'
-    );
+    openOutlookCompose(new Date(slot.start), new Date(slot.end));
   };
 
   // 格式化時段顯示

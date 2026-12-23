@@ -20,6 +20,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import type { CalendarEvent, DateRange, EventAnchorRect, UserInfo } from './types/calendar';
 import type { CalendarApi } from '@fullcalendar/core';
 import { TAIWAN_HOLIDAYS } from '@/data/holidays';
+import { openOutlookCompose } from './outlook';
 
 function App() {
   // 狀態管理
@@ -519,7 +520,7 @@ function App() {
             className="hidden sm:flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-sm font-medium shadow-sm hover:shadow transition-all"
             onClick={() => {
               // 開啟 Outlook Web 新增事件頁面
-              window.open('https://outlook.office.com/calendar/0/deeplink/compose', '_blank');
+              openOutlookCompose();
             }}
             title="建立新事件"
           >
@@ -668,8 +669,10 @@ function App() {
                   view={calendarView}
                   userColorMap={userColorMap}
                   selectedEventId={selectedEventId}
+                  eventDetailOpen={Boolean(selectedEvent)}
                   onDateRangeChange={handleDateRangeChange}
                   onEventClick={handleEventClick}
+                  onCreateEvent={openOutlookCompose}
                   onCalendarReady={(api) => {
                     calendarApiRef.current = api;
                     const activeDate = api.getDate();

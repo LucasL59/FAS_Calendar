@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X, MapPin, Clock, User, ExternalLink, Copy, Check } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
+import { buildOutlookComposeUrl } from '../outlook';
 import type { CalendarEvent, EventAnchorRect } from '../types/calendar';
 
 interface EventDetailModalProps {
@@ -53,13 +54,12 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
     // 使用 Outlook Web 的新增事件連結（方便使用者建立類似事件）
     const startDate = new Date(event.start.dateTime);
     const endDate = new Date(event.end.dateTime);
-    const params = new URLSearchParams({
+    return buildOutlookComposeUrl({
       subject: event.subject,
-      startdt: startDate.toISOString(),
-      enddt: endDate.toISOString(),
+      start: startDate,
+      end: endDate,
       location: event.location?.displayName || '',
     });
-    return `https://outlook.office.com/calendar/0/deeplink/compose?${params.toString()}`;
   }, [event]);
 
   useLayoutEffect(() => {
