@@ -3,7 +3,7 @@
  * 尋找所有選定成員的共同可用時段
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Clock, Users, Calendar, ChevronDown, Check } from 'lucide-react';
 import { format, addDays, startOfDay, endOfDay } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
@@ -49,6 +49,7 @@ export function AvailabilityFinder({
   const [workEndHour, setWorkEndHour] = useState(18);
   const [checkedUsers, setCheckedUsers] = useState<string[]>(selectedUsers);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const userSelectorRef = useRef<HTMLDivElement>(null);
 
   // 計算查詢範圍
   const dateRange = useMemo(() => {
@@ -124,6 +125,19 @@ export function AvailabilityFinder({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
+  useEffect(() => {
+    if (!showUserDropdown) return;
+
+    const handlePointerDown = (pointerEvent: PointerEvent) => {
+      if (!userSelectorRef.current?.contains(pointerEvent.target as Node)) {
+        setShowUserDropdown(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [showUserDropdown]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
@@ -155,7 +169,7 @@ export function AvailabilityFinder({
         {/* 設定區 */}
         <div className="px-6 py-4 space-y-4 border-b border-gray-100 dark:border-gray-800">
           {/* 參與者選擇 */}
-          <div className="relative">
+          <div className="relative" ref={userSelectorRef}>
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 flex items-center gap-2">
               <Users className="w-4 h-4" />
               參與者
@@ -163,6 +177,8 @@ export function AvailabilityFinder({
             <button
               type="button"
               onClick={() => setShowUserDropdown(!showUserDropdown)}
+              aria-expanded={showUserDropdown}
+              aria-controls="availability-user-dropdown"
               className="w-full flex items-center justify-between px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl hover:border-gray-400 dark:hover:border-gray-500 transition-colors bg-white dark:bg-gray-800"
             >
               <span className="text-gray-700 dark:text-gray-200">
@@ -178,7 +194,10 @@ export function AvailabilityFinder({
             </button>
 
             {showUserDropdown && (
-              <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+              <div
+                id="availability-user-dropdown"
+                className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg max-h-48 overflow-y-auto"
+              >
                 <button
                   type="button"
                   onClick={toggleAllUsers}
