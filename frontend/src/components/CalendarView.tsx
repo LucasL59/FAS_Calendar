@@ -78,6 +78,75 @@ function lightenColor(hex: string, ratio = 0.8): string {
     .join('')}`;
 }
 
+interface BuildFullCalendarEventOptions {
+  id: string;
+  event: CalendarEvent;
+  now: number;
+  allDay: boolean;
+  baseBackgroundColor: string;
+  baseBorderColor?: string;
+  pastBackgroundLightenRatio: number;
+  pastBorderLightenRatio: number;
+  pastTextColor: string;
+  preferLightText?: boolean;
+  baseClassNames: string[];
+  extendedProps: Omit<FullCalendarEvent['extendedProps'], 'isPast'>;
+  selectedEventId?: string;
+}
+
+function buildFullCalendarEvent({
+  id,
+  event,
+  now,
+  allDay,
+  baseBackgroundColor,
+  baseBorderColor,
+  pastBackgroundLightenRatio,
+  pastBorderLightenRatio,
+  pastTextColor,
+  preferLightText = false,
+  baseClassNames,
+  extendedProps,
+  selectedEventId,
+}: BuildFullCalendarEventOptions): FullCalendarEvent {
+  const start = new Date(event.start.dateTime);
+  const end = new Date(event.end.dateTime);
+  const isPast = end.getTime() < now;
+  const backgroundColor = isPast
+    ? lightenColor(baseBackgroundColor, pastBackgroundLightenRatio)
+    : baseBackgroundColor;
+  const borderBaseColor = baseBorderColor ?? baseBackgroundColor;
+  const borderColor = isPast
+    ? lightenColor(borderBaseColor, pastBorderLightenRatio)
+    : borderBaseColor;
+  const textColor = isPast
+    ? pastTextColor
+    : getAdaptiveTextColor(backgroundColor, preferLightText);
+  const classNames = [...baseClassNames];
+  if (isPast) {
+    classNames.push('fc-event-past');
+  }
+  if (selectedEventId && selectedEventId === id) {
+    classNames.push('fc-event-selected');
+  }
+
+  return {
+    id,
+    title: event.subject,
+    start,
+    end,
+    allDay,
+    backgroundColor,
+    borderColor,
+    textColor,
+    extendedProps: {
+      ...extendedProps,
+      isPast,
+    },
+    classNames,
+  };
+}
+
 interface CalendarViewProps {
   calendars: Record<string, CalendarEvent[]>;
   users: UserInfo[];
@@ -154,128 +223,88 @@ export function CalendarView({
 
       userEvents.forEach((event) => {
         const eventId = `${email}-${event.id}`;
-        const eventEnd = new Date(event.end.dateTime).getTime();
-        const isPast = eventEnd < now;
-        const backgroundColor = isPast ? lightenColor(baseColor, 0.88) : baseColor;
-        const borderColor = isPast ? lightenColor(baseColor, 0.92) : baseColor;
-        const textColor = isPast
-          ? 'rgba(71, 85, 105, 0.65)'
-          : getAdaptiveTextColor(backgroundColor, true);
-        const classNames = ['fc-event-rounded'];
-        if (isPast) {
-          classNames.push('fc-event-past');
-        }
-        if (selectedEventId && selectedEventId === eventId) {
-          classNames.push('fc-event-selected');
-        }
-
-        allEvents.push({
-          id: eventId,
-          title: event.subject,
-          start: new Date(event.start.dateTime),
-          end: new Date(event.end.dateTime),
-          allDay: event.isAllDay,
-          backgroundColor,
-          borderColor,
-          textColor,
-          extendedProps: {
-            userEmail: email,
-            userName,
-            showAs: event.showAs,
-            location: event.location?.displayName,
-            originalSubject: event.subject,
-            isHoliday: false,
-            isPast,
-          },
-          classNames,
-        });
+        allEvents.push(
+          buildFullCalendarEvent({
+            id: eventId,
+            event,
+            now,
+            allDay: event.isAllDay,
+            baseBackgroundColor: baseColor,
+            pastBackgroundLightenRatio: 0.88,
+            pastBorderLightenRatio: 0.92,
+            pastTextColor: 'rgba(71, 85, 105, 0.65)',
+            preferLightText: true,
+            baseClassNames: ['fc-event-rounded'],
+            extendedProps: {
+              userEmail: email,
+              userName,
+              showAs: event.showAs,
+              location: event.location?.displayName,
+              originalSubject: event.subject,
+              isHoliday: false,
+            },
+            selectedEventId,
+          })
+        );
       });
     });
 
     // 2. 加入台灣節日 (如果啟用)
     if (showHolidays) {
       holidays.forEach((holiday) => {
-        const holidayEnd = new Date(holiday.end.dateTime).getTime();
-        const isPastHoliday = holidayEnd < now;
-        const eventId = `holiday-${holiday.id}`;
-        const baseBg = '#C8E6C9';
-        const baseBorder = '#81C784';
-        const backgroundColor = isPastHoliday ? lightenColor(baseBg, 0.9) : baseBg;
-        const borderColor = isPastHoliday ? lightenColor(baseBorder, 0.95) : baseBorder;
-        const textColor = isPastHoliday
-          ? 'rgba(30, 64, 45, 0.65)'
-          : getAdaptiveTextColor(backgroundColor);
-        const classNames = ['fc-event-holiday', 'fc-event-rounded'];
-        if (isPastHoliday) {
-          classNames.push('fc-event-past');
-        }
-        if (selectedEventId && selectedEventId === eventId) {
-          classNames.push('fc-event-selected');
-        }
-
-        allEvents.push({
-          id: eventId,
-          title: holiday.subject,
-          start: new Date(holiday.start.dateTime),
-          end: new Date(holiday.end.dateTime),
-          allDay: true,
-          backgroundColor,
-          borderColor,
-          textColor,
-          extendedProps: {
-            userEmail: 'holiday@taiwan',
-            userName: '台灣節日',
-            showAs: 'free',
-            originalSubject: holiday.subject,
-            isHoliday: true,
-            isPast: isPastHoliday,
-          },
-          classNames,
-        });
+        allEvents.push(
+          buildFullCalendarEvent({
+            id: `holiday-${holiday.id}`,
+            event: holiday,
+            now,
+            allDay: true,
+            baseBackgroundColor: '#C8E6C9',
+            baseBorderColor: '#81C784',
+            pastBackgroundLightenRatio: 0.9,
+            pastBorderLightenRatio: 0.95,
+            pastTextColor: 'rgba(30, 64, 45, 0.65)',
+            baseClassNames: ['fc-event-holiday', 'fc-event-rounded'],
+            extendedProps: {
+              userEmail: 'holiday@taiwan',
+              userName: '台灣節日',
+              showAs: 'free',
+              originalSubject: holiday.subject,
+              isHoliday: true,
+            },
+            selectedEventId,
+          })
+        );
       });
     }
 
     // 3. 加入值班事件 (可切換)
     if (showOncall && oncallEvents.length > 0) {
       oncallEvents.forEach((event) => {
-        const eventEnd = new Date(event.end.dateTime).getTime();
-        const isPast = eventEnd < now;
         const baseColor = userColorMap[event.userEmail] || '#4f46e5';
-        const backgroundColor = isPast ? lightenColor(baseColor, 0.88) : baseColor;
-        const borderColor = isPast ? lightenColor(baseColor, 0.92) : baseColor;
-        const textColor = isPast
-          ? 'rgba(71, 85, 105, 0.75)'
-          : getAdaptiveTextColor(backgroundColor, true);
-        const classNames = ['fc-event-rounded', 'fc-event-oncall'];
-        if (isPast) {
-          classNames.push('fc-event-past');
-        }
-        const eventId = `${event.userEmail}-${event.id}`;
-        if (selectedEventId && selectedEventId === eventId) {
-          classNames.push('fc-event-selected');
-        }
-
-        allEvents.push({
-          id: eventId,
-          title: event.subject,
-          start: new Date(event.start.dateTime),
-          end: new Date(event.end.dateTime),
-          allDay: true,
-          backgroundColor,
-          borderColor,
-          textColor,
-          extendedProps: {
-            userEmail: event.userEmail,
-            userName: event.userName,
-            showAs: event.showAs,
-            location: event.location?.displayName,
-            originalSubject: event.subject,
-            isHoliday: false,
-            isPast,
-            isOncall: true,
-          },
-          classNames,
-        });
+        allEvents.push(
+          buildFullCalendarEvent({
+            id: `${event.userEmail}-${event.id}`,
+            event,
+            now,
+            allDay: true,
+            baseBackgroundColor: baseColor,
+            pastBackgroundLightenRatio: 0.88,
+            pastBorderLightenRatio: 0.92,
+            pastTextColor: 'rgba(71, 85, 105, 0.75)',
+            preferLightText: true,
+            baseClassNames: ['fc-event-rounded', 'fc-event-oncall'],
+            extendedProps: {
+              userEmail: event.userEmail,
+              userName: event.userName,
+              showAs: event.showAs,
+              location: event.location?.displayName,
+              originalSubject: event.subject,
+              isHoliday: false,
+              isOncall: true,
+            },
+            selectedEventId,
+          })
+        );
       });
     }
 
