@@ -33,7 +33,7 @@ interface MorePopoverState {
   previousPosition?: { left: number; top: number } | null;
 }
 
-function getAdaptiveTextColor(hex: string, preferLight = false): string {
+export function getAdaptiveTextColor(hex: string, preferLight = false): string {
   if (!hex) {
     return preferLight ? '#ffffff' : '#111827';
   }

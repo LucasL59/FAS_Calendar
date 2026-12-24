@@ -8,6 +8,7 @@ import { format } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
 import { buildOutlookComposeUrl } from '../outlook';
 import type { CalendarEvent, EventAnchorRect } from '../types/calendar';
+import { getAdaptiveTextColor } from './CalendarView';
 
 interface EventDetailModalProps {
   event: CalendarEvent | null;
@@ -31,6 +32,8 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
   const [cardSize, setCardSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
   const [animateIn, setAnimateIn] = useState(false);
   const [copied, setCopied] = useState(false);
+  const headerTextColor = getAdaptiveTextColor(highlightColor);
+  const useDarkHeaderText = headerTextColor !== '#ffffff';
 
   // 複製事件資訊
   const handleCopy = async () => {
@@ -197,14 +200,14 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
       >
         {/* 標題列 */}
         <div
-          className="text-white px-6 py-4"
-          style={{ backgroundColor: highlightColor }}
+          className="px-6 py-4"
+          style={{ backgroundColor: highlightColor, color: headerTextColor }}
         >
           <div className="flex items-start justify-between">
             <h2 className="text-lg font-semibold pr-8">{event.subject}</h2>
             <button
               onClick={onClose}
-              className="p-1 hover:bg-white/20 rounded-lg transition-colors"
+              className={`p-1 rounded-lg transition-colors ${useDarkHeaderText ? 'hover:bg-black/10' : 'hover:bg-white/20'}`}
             >
               <X className="w-5 h-5" />
             </button>
