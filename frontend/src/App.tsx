@@ -189,8 +189,23 @@ function App() {
     onOpenAvailabilityFinder: () => setShowAvailabilityFinder(true),
     onFocusSearch: focusSearchInput,
     onOpenKeyboardHelp: () => setShowKeyboardHelp(true),
-    enabled: !showAvailabilityFinder && !showKeyboardHelp,
+    enabled: !showAvailabilityFinder && !showKeyboardHelp && !showThemeMenu && !showViewMenu,
   });
+
+  useEffect(() => {
+    if (!showThemeMenu && !showViewMenu) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setShowThemeMenu(false);
+        setShowViewMenu(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showThemeMenu, showViewMenu]);
 
   // 深色模式切換
   useEffect(() => {
@@ -544,6 +559,7 @@ function App() {
               className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full text-gray-600 dark:text-gray-400"
               onClick={() => setShowThemeMenu(!showThemeMenu)}
               title="切換主題"
+              aria-expanded={showThemeMenu}
             >
               {themeMode === 'dark' ? <Moon className="w-5 h-5" /> : 
                themeMode === 'light' ? <Sun className="w-5 h-5" /> : 
@@ -551,29 +567,32 @@ function App() {
             </button>
             
             {showThemeMenu && (
-              <div className="absolute right-0 mt-2 w-36 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50">
-                <button
-                  className={`w-full px-4 py-2 text-left text-sm flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-700 ${themeMode === 'light' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-300'}`}
-                  onClick={() => { setThemeMode('light'); setShowThemeMenu(false); }}
-                >
-                  <Sun className="w-4 h-4" />
-                  淺色模式
-                </button>
-                <button
-                  className={`w-full px-4 py-2 text-left text-sm flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-700 ${themeMode === 'dark' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-300'}`}
-                  onClick={() => { setThemeMode('dark'); setShowThemeMenu(false); }}
-                >
-                  <Moon className="w-4 h-4" />
-                  深色模式
-                </button>
-                <button
-                  className={`w-full px-4 py-2 text-left text-sm flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-700 ${themeMode === 'system' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-300'}`}
-                  onClick={() => { setThemeMode('system'); setShowThemeMenu(false); }}
-                >
-                  <Monitor className="w-4 h-4" />
-                  跟隨系統
-                </button>
-              </div>
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowThemeMenu(false)} />
+                <div className="absolute right-0 mt-2 w-36 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50">
+                  <button
+                    className={`w-full px-4 py-2 text-left text-sm flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-700 ${themeMode === 'light' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-300'}`}
+                    onClick={() => { setThemeMode('light'); setShowThemeMenu(false); }}
+                  >
+                    <Sun className="w-4 h-4" />
+                    淺色模式
+                  </button>
+                  <button
+                    className={`w-full px-4 py-2 text-left text-sm flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-700 ${themeMode === 'dark' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-300'}`}
+                    onClick={() => { setThemeMode('dark'); setShowThemeMenu(false); }}
+                  >
+                    <Moon className="w-4 h-4" />
+                    深色模式
+                  </button>
+                  <button
+                    className={`w-full px-4 py-2 text-left text-sm flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-700 ${themeMode === 'system' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-300'}`}
+                    onClick={() => { setThemeMode('system'); setShowThemeMenu(false); }}
+                  >
+                    <Monitor className="w-4 h-4" />
+                    跟隨系統
+                  </button>
+                </div>
+              </>
             )}
           </div>
           
