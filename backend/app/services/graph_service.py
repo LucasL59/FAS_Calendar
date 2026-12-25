@@ -89,6 +89,13 @@ class GraphService:
             self._user_color_map[email] = self.USER_COLORS[color_index]
         return self._user_color_map[email]
 
+    def _fallback_user_info(self, email: str) -> UserInfo:
+        return UserInfo(
+            email=email,
+            display_name=email.split("@")[0],
+            color=self._get_user_color(email),
+        )
+
     async def get_user_info(self, email: str) -> Optional[UserInfo]:
         try:
             url = f"{self.GRAPH_BASE_URL}/users/{quote(email)}?$select=displayName,mail,userPrincipalName"
@@ -96,7 +103,7 @@ class GraphService:
             display_name = data.get("displayName") or email.split("@")[0]
         except Exception as e:
             logger.warning(f"無法取得使用者資訊 {email}: {e}")
-            display_name = email.split("@")[0]
+            return self._fallback_user_info(email)
 
         return UserInfo(
             email=email,
@@ -241,11 +248,7 @@ class GraphService:
         users: List[UserInfo] = []
         for email, result in zip(user_emails, results):
             if isinstance(result, Exception) or result is None:
-                users.append(UserInfo(
-                    email=email,
-                    display_name=email.split("@")[0],
-                    color=self._get_user_color(email),
-                ))
+                users.append(self._fallback_user_info(email))
             else:
                 users.append(result)
 
