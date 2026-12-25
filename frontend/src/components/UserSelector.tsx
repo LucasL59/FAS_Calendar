@@ -219,48 +219,60 @@ export function UserSelector({
         </div>
 
         {!isPersonalCollapsed && onToggleHolidays && (
-          <label
-            className="flex items-center gap-3 px-3 py-1.5 rounded-r-full cursor-pointer hover:bg-gray-100 transition-colors text-sm"
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showHolidays}
+            className="flex w-full items-center gap-3 px-3 py-1.5 rounded-r-full cursor-pointer hover:bg-gray-100 transition-colors text-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
             onClick={onToggleHolidays}
           >
-            <div
+            <span
+              aria-hidden="true"
               className="w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 border-emerald-500"
               style={{ backgroundColor: showHolidays ? '#10b981' : 'transparent' }}
             >
               {showHolidays && <Check className="w-3 h-3 text-white stroke-[3]" />}
-            </div>
-            <div className="flex-1 min-w-0 text-gray-700 font-medium">台灣節日</div>
-          </label>
+            </span>
+            <span className="flex-1 min-w-0 text-gray-700 font-medium">台灣節日</span>
+          </button>
         )}
 
         {!isPersonalCollapsed && onToggleLunar && (
-          <label
-            className="flex items-center gap-3 px-3 py-1.5 rounded-r-full cursor-pointer hover:bg-gray-100 transition-colors text-sm"
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showLunar}
+            className="flex w-full items-center gap-3 px-3 py-1.5 rounded-r-full cursor-pointer hover:bg-gray-100 transition-colors text-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
             onClick={onToggleLunar}
           >
-            <div
+            <span
+              aria-hidden="true"
               className="w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 border-amber-500"
               style={{ backgroundColor: showLunar ? '#f59e0b' : 'transparent' }}
             >
               {showLunar && <Check className="w-3 h-3 text-white stroke-[3]" />}
-            </div>
-            <div className="flex-1 min-w-0 text-gray-700 font-medium">農曆日期</div>
-          </label>
+            </span>
+            <span className="flex-1 min-w-0 text-gray-700 font-medium">農曆日期</span>
+          </button>
         )}
 
         {!isPersonalCollapsed && onToggleOncall && (
-          <label
-            className="flex items-center gap-3 px-3 py-1.5 rounded-r-full cursor-pointer hover:bg-gray-100 transition-colors text-sm"
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showOncall}
+            className="flex w-full items-center gap-3 px-3 py-1.5 rounded-r-full cursor-pointer hover:bg-gray-100 transition-colors text-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
             onClick={onToggleOncall}
           >
-            <div
+            <span
+              aria-hidden="true"
               className="w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 border-indigo-500"
               style={{ backgroundColor: showOncall ? '#6366f1' : 'transparent' }}
             >
               {showOncall && <Check className="w-3 h-3 text-white stroke-[3]" />}
-            </div>
-            <div className="flex-1 min-w-0 text-gray-700 font-medium">值班紀錄</div>
-          </label>
+            </span>
+            <span className="flex-1 min-w-0 text-gray-700 font-medium">值班紀錄</span>
+          </button>
         )}
 
         {!isPersonalCollapsed && showHolidays && holidays.length > 0 && (
