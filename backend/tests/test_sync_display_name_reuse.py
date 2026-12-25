@@ -112,3 +112,17 @@ def test_user_lookup_failure_falls_back_to_email_prefix():
     assert env.cache.get_user(A).display_name == "amy"
     assert [e.user_name for e in env.cache.get_calendar(A)] == ["amy"]
     assert [e.user_name for e in env.cache.get_calendar(B)] == ["ben"]
+
+
+def test_get_users_info_gather_failure_falls_back_to_email_prefix():
+    env = Env()
+
+    async def fail_lookup(email):
+        raise ValueError("boom")
+
+    env.graph.get_user_info = fail_lookup
+    users = asyncio.run(env.graph.get_users_info([A]))
+
+    assert users[0].email == A
+    assert users[0].display_name == "amy"
+    assert users[0].color == GraphService.USER_COLORS[0]
