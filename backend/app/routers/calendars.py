@@ -316,7 +316,7 @@ async def get_availability(
             current = current + timedelta(minutes=30)
 
         return AvailabilityResponse(
-            slots=available_slots[:50],  # 最多回傳 50 個時段
+            slots=available_slots,
             checkedUsers=user_emails,
         )
     except HTTPException:
