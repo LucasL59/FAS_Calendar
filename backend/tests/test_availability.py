@@ -321,6 +321,21 @@ def test_work_end_midnight_includes_final_slot(monkeypatch):
     assert response.slots[-1].end == datetime(2026, 12, 2, 0, 0)
 
 
+def test_week_range_returns_slots_beyond_fifty(monkeypatch):
+    """預設 7 天範圍的空檔超過 50 個時，後半週的時段不應被截掉"""
+    monkeypatch.setattr(calendars_module, "datetime", _FixedDateTime)
+
+    response = _query(
+        start=datetime(2026, 11, 30, 0, 0),
+        end=datetime(2026, 12, 6, 23, 59),
+    )
+
+    assert len(response.slots) > 50
+    assert any(
+        slot.start == datetime(2026, 12, 4, 9, 0) for slot in response.slots
+    )
+
+
 def test_query_start_must_be_before_end(monkeypatch):
     """查詢開始時間晚於或等於結束時間時回傳 400"""
     monkeypatch.setattr(calendars_module, "datetime", _FixedDateTime)
