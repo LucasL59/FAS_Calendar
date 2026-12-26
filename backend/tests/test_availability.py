@@ -56,6 +56,19 @@ class _FakeCacheService:
         return []
 
 
+class _PartialCacheService:
+    """只有前幾位使用者有行事曆快取"""
+
+    def __init__(self, cached_count=1):
+        self.cached_count = cached_count
+
+    def get_all_calendars(self, emails):
+        return {email: [] for email in emails[: self.cached_count]}
+
+    def get_users(self, emails):
+        return []
+
+
 class _BusyCacheService:
     """a@example.com 在 15:00-16:45 有跨過「現在」(16:00) 的忙碌事件"""
 
@@ -235,6 +248,34 @@ def test_busy_slot_covering_now_is_skipped(monkeypatch):
     ]
     assert today_slots[0].start == datetime(2026, 11, 30, 16, 45)
     assert today_slots[0].end == datetime(2026, 11, 30, 17, 45)
+
+
+def test_participant_without_cache_is_not_treated_available(monkeypatch):
+    """部分參與者沒有快取時，不應只檢查其他人就回傳共同空檔"""
+    monkeypatch.setattr(calendars_module, "datetime", _FixedDateTime)
+
+    response = _query(
+        start=datetime(2026, 12, 1, 0, 0),
+        end=datetime(2026, 12, 1, 23, 59),
+        cache_service=_PartialCacheService(),
+        users="a@example.com,b@example.com",
+    )
+
+    assert response.slots == []
+    assert response.checked_users == ["a@example.com"]
+
+
+def test_empty_cache_reports_no_checked_users():
+    """完全沒有行事曆快取時，不代表已檢查任何參與者"""
+    response = _query(
+        start=datetime(2026, 12, 1, 0, 0),
+        end=datetime(2026, 12, 1, 23, 59),
+        cache_service=_PartialCacheService(0),
+        users="a@example.com,b@example.com",
+    )
+
+    assert response.slots == []
+    assert response.checked_users == []
 
 
 def test_oncall_day_blocks_common_availability(monkeypatch):

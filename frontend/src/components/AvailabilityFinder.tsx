@@ -114,6 +114,17 @@ export function AvailabilityFinder({
     return groups;
   }, [data?.slots]);
 
+  const uncheckedParticipantNames = useMemo(() => {
+    if (!data?.checkedUsers) return [];
+    const checked = new Set(data.checkedUsers.map((email) => email.toLowerCase()));
+    const displayNameByEmail = new Map(
+      users.map((user) => [user.email.toLowerCase(), user.displayName])
+    );
+    return checkedUsers
+      .filter((email) => !checked.has(email.toLowerCase()))
+      .map((email) => displayNameByEmail.get(email.toLowerCase()) || email);
+  }, [checkedUsers, data?.checkedUsers, users]);
+
   // Esc 關閉彈窗
   useEffect(() => {
     const handleKeyDown = (keyboardEvent: KeyboardEvent) => {
@@ -335,6 +346,14 @@ export function AvailabilityFinder({
           ) : error ? (
             <div className="text-center py-8 text-red-500 dark:text-red-400">
               <p>查詢失敗，請稍後再試</p>
+            </div>
+          ) : uncheckedParticipantNames.length > 0 ? (
+            <div className="text-center py-8 text-amber-600 dark:text-amber-400">
+              <Users className="w-12 h-12 mx-auto mb-3 text-amber-400 dark:text-amber-500" />
+              <p>部分參與者尚未同步完成</p>
+              <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">
+                無法確認 {uncheckedParticipantNames.join('、')} 的行程；為避免誤約，請等同步完成後再查詢
+              </p>
             </div>
           ) : Object.keys(groupedSlots).length === 0 ? (
             <div className="text-center py-8 text-gray-500 dark:text-gray-400">
