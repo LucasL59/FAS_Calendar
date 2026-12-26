@@ -64,6 +64,17 @@ def test_total_failure_keeps_previous_events_and_sync_time():
     assert env.cache.last_sync == before
 
 
+def test_failed_user_lookup_keeps_cached_display_name():
+    env = Env()
+    assert env.sync() is True
+    before = env.cache.last_sync
+    env.down = {A: ValueError("boom"), B: ValueError("boom")}
+    assert env.sync() is False
+    assert env.cache.get_user(A).display_name == "x"
+    assert env.cache.get_user(B).display_name == "x"
+    assert env.cache.last_sync == before
+
+
 def test_partial_failure_keeps_that_user_and_names_them():
     env = Env()
     env.sync()
