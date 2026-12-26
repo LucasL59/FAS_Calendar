@@ -98,7 +98,11 @@ class CacheService:
         """儲存使用者資訊到快取"""
         for user in users:
             cache_key = f"user:{user.email}"
-            self._user_cache[cache_key] = user
+            cached = self._user_cache.get(cache_key)
+            if cached is not None and user.display_name == user.email.split("@")[0]:
+                self._user_cache[cache_key] = cached
+            else:
+                self._user_cache[cache_key] = user
 
     def get_user(self, email: str) -> Optional[UserInfo]:
         """從快取取得使用者資訊"""
