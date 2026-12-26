@@ -1,6 +1,6 @@
 """行事曆 API 路由"""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -38,6 +38,15 @@ def init_services(
     _cache_service = cache_service
     _sync_service = sync_service
     _oncall_service = oncall_service
+
+
+def _to_local_naive(dt: datetime, tz: tzinfo) -> datetime:
+    """將時間轉為設定時區後去除 tzinfo，確保使用設定時區比較"""
+    if dt.tzinfo is None:
+        localized = dt.replace(tzinfo=tz)
+    else:
+        localized = dt.astimezone(tz)
+    return localized.replace(tzinfo=None)
 
 
 def _fallback_users(user_emails: List[str]) -> List[UserInfo]:
@@ -108,11 +117,17 @@ async def get_events(
     calendars = cache_service.get_all_calendars(user_emails)
     user_infos = cache_service.get_users(user_emails)
 
+    tz = settings.timezone_info
+    start_naive = _to_local_naive(start, tz) if start else None
+    end_naive = _to_local_naive(end, tz) if end else None
+
     def in_range(event: CalendarEvent) -> bool:
         """檢查事件是否在查詢範圍內"""
-        if start and event.end.date_time < start:
+        event_start = _to_local_naive(event.start.date_time, tz)
+        event_end = _to_local_naive(event.end.date_time, tz)
+        if start_naive and event_end < start_naive:
             return False
-        if end and event.start.date_time > end:
+        if end_naive and event_start > end_naive:
             return False
         return True
 
@@ -189,17 +204,8 @@ async def get_availability(
 
     try:
         tz = settings.timezone_info
-
-        def to_local_naive(dt: datetime) -> datetime:
-            """將時間轉為設定時區後去除 tzinfo，確保使用台灣時間比較"""
-            if dt.tzinfo is None:
-                localized = dt.replace(tzinfo=tz)
-            else:
-                localized = dt.astimezone(tz)
-            return localized.replace(tzinfo=None)
-
-        start_naive = to_local_naive(start)
-        end_naive = to_local_naive(end)
+        start_naive = _to_local_naive(start, tz)
+        end_naive = _to_local_naive(end, tz)
 
         if start_naive >= end_naive:
             raise HTTPException(status_code=400, detail="開始日期必須早於結束日期")
