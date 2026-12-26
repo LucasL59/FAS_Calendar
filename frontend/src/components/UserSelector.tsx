@@ -8,6 +8,7 @@ import { Check, ChevronDown, MoreHorizontal } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
 import type { CalendarEvent, UserInfo } from '../types/calendar';
+import { getAdaptiveTextColor } from './CalendarView';
 
 const PRESET_COLORS: string[] = [
   '#d93025', '#f29900', '#fbbc04', '#188038', '#00a39b', '#1e8efa', '#185abc', '#9334e6',
@@ -127,7 +128,12 @@ export function UserSelector({
                     borderColor: currentColor,
                   }}
                 >
-                  {isSelected && <Check className="w-3 h-3 text-white stroke-[3]" />}
+                  {isSelected && (
+                    <Check
+                      className="w-3 h-3 stroke-[3]"
+                      style={{ color: getAdaptiveTextColor(currentColor) }}
+                    />
+                  )}
                 </div>
 
                 <div className="flex-1 min-w-0">
@@ -334,8 +340,11 @@ export function UserSelector({
               </button>
               <button
                 type="button"
-                className="px-5 py-2 rounded-full text-sm text-white"
-                style={{ backgroundColor: customColorDraft }}
+                className="px-5 py-2 rounded-full text-sm"
+                style={{
+                  backgroundColor: customColorDraft,
+                  color: getAdaptiveTextColor(customColorDraft),
+                }}
                 onClick={() => {
                   onUserColorChange(customColorTarget, customColorDraft);
                   setCustomColorTarget(null);

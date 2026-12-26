@@ -10,6 +10,7 @@ import { zhTW } from 'date-fns/locale';
 import { useAvailability } from '../hooks/useCalendarData';
 import { openOutlookCompose } from '../outlook';
 import type { UserInfo, AvailabilitySlot } from '../types/calendar';
+import { getAdaptiveTextColor } from './CalendarView';
 
 interface AvailabilityFinderProps {
   users: UserInfo[];
@@ -222,7 +223,10 @@ export function AvailabilityFinder({
                       }}
                     >
                       {checkedUsers.includes(user.email) && (
-                        <Check className="w-3 h-3 text-white stroke-[3]" />
+                        <Check
+                          className="w-3 h-3 stroke-[3]"
+                          style={{ color: getAdaptiveTextColor(userColorMap[user.email] || '#1a73e8') }}
+                        />
                       )}
                     </div>
                     <span className="text-sm text-gray-700 dark:text-gray-200">{user.displayName}</span>
