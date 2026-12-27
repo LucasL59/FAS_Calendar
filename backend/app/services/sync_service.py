@@ -55,7 +55,7 @@ class SyncService:
             logger.info(f"開始同步 {len(user_emails)} 位使用者的行事曆")
 
             # 計算查詢日期範圍
-            today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+            today = datetime.now(self._settings.timezone_info).replace(hour=0, minute=0, second=0, microsecond=0)
             start_date = today - timedelta(days=self._settings.sync_days_back)
             end_date = today + timedelta(days=self._settings.sync_days_ahead)
 

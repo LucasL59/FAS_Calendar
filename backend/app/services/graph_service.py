@@ -96,6 +96,13 @@ class GraphService:
             color=self._get_user_color(email),
         )
 
+    @staticmethod
+    def _format_query_datetime(value: datetime) -> str:
+        """aware datetime 轉成等價 UTC；naive datetime 維持原本無偏移格式"""
+        if value.tzinfo is None or value.utcoffset() is None:
+            return value.strftime("%Y-%m-%dT%H:%M:%S")
+        return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
     async def get_user_info(self, email: str) -> Optional[UserInfo]:
         try:
             url = f"{self.GRAPH_BASE_URL}/users/{quote(email)}?$select=displayName,mail,userPrincipalName"
@@ -122,8 +129,8 @@ class GraphService:
         try:
             user_name = display_name or (await self.get_user_info(email)).display_name
 
-            start_str = start_date.strftime("%Y-%m-%dT%H:%M:%S")
-            end_str = end_date.strftime("%Y-%m-%dT%H:%M:%S")
+            start_str = self._format_query_datetime(start_date)
+            end_str = self._format_query_datetime(end_date)
 
             url = (
                 f"{self.GRAPH_BASE_URL}/users/{quote(email)}/calendarView"
