@@ -219,9 +219,10 @@ async def get_availability(
             return AvailabilityResponse(slots=[], checkedUsers=[])
 
         calendars = cache_service.get_all_calendars(user_emails)
+        checked_emails = [email for email in user_emails if email in calendars]
 
-        if not calendars:
-            return AvailabilityResponse(slots=[], checkedUsers=user_emails)
+        if len(checked_emails) != len(user_emails):
+            return AvailabilityResponse(slots=[], checkedUsers=checked_emails)
 
         selected_emails = {email.lower() for email in user_emails}
         user_infos = cache_service.get_users(user_emails)
@@ -323,7 +324,7 @@ async def get_availability(
 
         return AvailabilityResponse(
             slots=available_slots,
-            checkedUsers=user_emails,
+            checkedUsers=checked_emails,
         )
     except HTTPException:
         raise

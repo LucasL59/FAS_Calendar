@@ -207,7 +207,13 @@ def test_get_oncall_empty_cache_passes_fallback_users():
 
 
 def test_users_query_parsing_matches_events_and_availability():
-    client, _oncall = _client()
+    client, _oncall = _client(
+        cached_users=[
+            UserInfo(email="carol@example.com", display_name="carol", color="#3174ad"),
+            UserInfo(email="dave@example.com", display_name="dave", color="#3174ad"),
+        ],
+        calendars={email: [] for email in _QUERY_EMAILS},
+    )
     users = " carol@example.com, ,dave@example.com "
     availability_params = {
         "start": "2026-11-30T00:00:00",
@@ -228,7 +234,7 @@ def test_users_query_parsing_matches_events_and_availability():
 
 
 def test_availability_without_users_uses_settings_list():
-    client, _oncall = _client()
+    client, _oncall = _client(calendars={email: [] for email in _EMAILS})
     params = {"start": "2026-11-30T00:00:00", "end": "2026-11-30T23:59:59"}
 
     with client:
@@ -261,7 +267,7 @@ def test_events_blank_users_query_returns_empty(users):
 
 
 def test_availability_empty_users_query_uses_settings_list():
-    client, _oncall = _client()
+    client, _oncall = _client(calendars={email: [] for email in _EMAILS})
     params = {
         "start": "2026-11-30T00:00:00",
         "end": "2026-11-30T23:59:59",
