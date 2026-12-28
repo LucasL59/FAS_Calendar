@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X, MapPin, Clock, User, ExternalLink, Copy, Check } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
+import { getAllDayDate, getAllDayDisplayEnd } from '../eventDate';
 import { buildOutlookComposeUrl } from '../outlook';
 import type { CalendarEvent, EventAnchorRect } from '../types/calendar';
 import { getAdaptiveTextColor } from './CalendarView';
@@ -27,6 +28,20 @@ const showAsLabels: Record<string, string> = {
   unknown: '未知',
 };
 
+// 全天事件只有跨日才需要顯示成起訖「日期區間」
+function isMultiDayAllDay(start: Date, displayEnd: Date): boolean {
+  return displayEnd.getTime() > start.getTime();
+}
+
+// 格式化日期，失敗時回傳原始字串
+function formatDateOr(date: Date, pattern: string, fallback: string): string {
+  try {
+    return format(date, pattern, { locale: zhTW });
+  } catch {
+    return fallback;
+  }
+}
+
 export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', anchorRect }: EventDetailModalProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [cardSize, setCardSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -38,9 +53,20 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
   // 複製事件資訊
   const handleCopy = async () => {
     if (!event) return;
-    const startStr = format(new Date(event.start.dateTime), 'yyyy/MM/dd HH:mm', { locale: zhTW });
-    const endStr = format(new Date(event.end.dateTime), 'yyyy/MM/dd HH:mm', { locale: zhTW });
-    const text = `${event.subject}\n時間: ${startStr} - ${endStr}\n人員: ${event.userName}${event.location?.displayName ? `\n地點: ${event.location.displayName}` : ''}`;
+    let timeText: string;
+    if (event.isAllDay) {
+      const start = getAllDayDate(event.start.dateTime);
+      const end = getAllDayDisplayEnd(event.end.dateTime);
+      const startStr = formatDateOr(start, 'yyyy/MM/dd', event.start.dateTime);
+      timeText = isMultiDayAllDay(start, end)
+        ? `${startStr} - ${formatDateOr(end, 'yyyy/MM/dd', event.end.dateTime)}`
+        : startStr;
+    } else {
+      const startStr = format(new Date(event.start.dateTime), 'yyyy/MM/dd HH:mm', { locale: zhTW });
+      const endStr = format(new Date(event.end.dateTime), 'yyyy/MM/dd HH:mm', { locale: zhTW });
+      timeText = `${startStr} - ${endStr}`;
+    }
+    const text = `${event.subject}\n時間: ${timeText}\n人員: ${event.userName}${event.location?.displayName ? `\n地點: ${event.location.displayName}` : ''}`;
     
     try {
       await navigator.clipboard.writeText(text);
@@ -176,6 +202,11 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
     }
   };
 
+  // 全天事件只顯示日期，跨日時才需要結束日期
+  const allDayStart = getAllDayDate(event.start.dateTime);
+  const allDayEnd = getAllDayDisplayEnd(event.end.dateTime);
+  const showAllDayRange = isMultiDayAllDay(allDayStart, allDayEnd);
+
   const isAnchored = Boolean(anchorRect);
 
   return (
@@ -229,13 +260,25 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
           <div className="flex items-start gap-3 text-gray-700">
             <Clock className="w-5 h-5 text-gray-400 flex-shrink-0 mt-0.5" />
             <div>
-              <div>{formatDateTime(event.start.dateTime)}</div>
-              <div className="text-gray-400">至</div>
-              <div>{formatDateTime(event.end.dateTime)}</div>
-              {event.isAllDay && (
-                <span className="inline-block mt-1 px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded">
-                  全天事件
-                </span>
+              {event.isAllDay ? (
+                <>
+                  <div>{formatDateOr(allDayStart, 'yyyy/MM/dd (EEEE)', event.start.dateTime)}</div>
+                  {showAllDayRange && (
+                    <>
+                      <div className="text-gray-400">至</div>
+                      <div>{formatDateOr(allDayEnd, 'yyyy/MM/dd (EEEE)', event.end.dateTime)}</div>
+                    </>
+                  )}
+                  <span className="inline-block mt-1 px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded">
+                    全天事件
+                  </span>
+                </>
+              ) : (
+                <>
+                  <div>{formatDateTime(event.start.dateTime)}</div>
+                  <div className="text-gray-400">至</div>
+                  <div>{formatDateTime(event.end.dateTime)}</div>
+                </>
               )}
             </div>
           </div>

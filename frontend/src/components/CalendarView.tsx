@@ -25,6 +25,7 @@ import type {
   DateRange,
   EventAnchorRect,
 } from '../types/calendar';
+import { getAllDayDateString } from '../eventDate';
 
 interface MorePopoverState {
   date: Date;
@@ -109,7 +110,6 @@ function buildFullCalendarEvent({
   extendedProps,
   selectedEventId,
 }: BuildFullCalendarEventOptions): FullCalendarEvent {
-  const start = new Date(event.start.dateTime);
   const end = new Date(event.end.dateTime);
   const isPast = end.getTime() < now;
   const backgroundColor = isPast
@@ -133,8 +133,9 @@ function buildFullCalendarEvent({
   return {
     id,
     title: event.subject,
-    start,
-    end,
+    // 全天事件交給 FullCalendar 純日期，才不會被瀏覽器時區移到前後一天
+    start: allDay ? getAllDayDateString(event.start.dateTime) : new Date(event.start.dateTime),
+    end: allDay ? getAllDayDateString(event.end.dateTime) : end,
     allDay,
     backgroundColor,
     borderColor,
