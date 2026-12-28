@@ -8,6 +8,7 @@ import { Check, ChevronDown, MoreHorizontal } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
 import type { CalendarEvent, UserInfo } from '../types/calendar';
+import { getAllDayDate } from '../eventDate';
 import { getAdaptiveTextColor } from './CalendarView';
 
 const PRESET_COLORS: string[] = [
@@ -289,7 +290,7 @@ export function UserSelector({
                 className="text-xs text-gray-500 flex gap-2 items-center py-0.5 hover:text-gray-800 transition-colors"
               >
                 <span className="font-medium w-10 text-right flex-shrink-0">
-                  {format(new Date(holiday.start.dateTime), 'M/d', { locale: zhTW })}
+                  {format(getAllDayDate(holiday.start.dateTime), 'M/d', { locale: zhTW })}
                 </span>
                 <span className="truncate" title={holiday.subject}>
                   {holiday.subject}
@@ -307,7 +308,7 @@ export function UserSelector({
                 className="text-xs text-gray-500 flex gap-2 items-center py-0.5 hover:text-gray-800 transition-colors"
               >
                 <span className="font-medium w-12 text-right flex-shrink-0">
-                  {format(new Date(shift.start.dateTime), 'M/d', { locale: zhTW })}
+                  {format(getAllDayDate(shift.start.dateTime), 'M/d', { locale: zhTW })}
                 </span>
                 <span className="truncate" title={shift.subject}>
                   {shift.subject.replace(/^值班｜/, '')}

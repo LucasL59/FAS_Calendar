@@ -20,6 +20,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import type { CalendarEvent, DateRange, EventAnchorRect, UserInfo } from './types/calendar';
 import type { CalendarApi } from '@fullcalendar/core';
 import { TAIWAN_HOLIDAYS } from '@/data/holidays';
+import { getAllDayDate } from './eventDate';
 import { openOutlookCompose } from './outlook';
 
 function App() {
@@ -239,9 +240,9 @@ function App() {
 
   const sidebarHolidays = useMemo<CalendarEvent[]>(() => {
     const monthStart = new Date(viewAnchorDate.getFullYear(), viewAnchorDate.getMonth(), 1);
-    const monthEnd = new Date(viewAnchorDate.getFullYear(), viewAnchorDate.getMonth() + 1, 0);
+    const monthEnd = new Date(viewAnchorDate.getFullYear(), viewAnchorDate.getMonth() + 1, 0, 23, 59, 59, 999);
     return TAIWAN_HOLIDAYS.filter((holiday) => {
-      const date = new Date(holiday.start.dateTime);
+      const date = getAllDayDate(holiday.start.dateTime);
       return date >= monthStart && date <= monthEnd;
     });
   }, [viewAnchorDate]);
@@ -251,8 +252,8 @@ function App() {
     const monthStart = new Date(viewAnchorDate.getFullYear(), viewAnchorDate.getMonth(), 1);
     const monthEnd = new Date(viewAnchorDate.getFullYear(), viewAnchorDate.getMonth() + 1, 0, 23, 59, 59, 999);
     return oncallEvents.filter((event) => {
-      const start = new Date(event.start.dateTime);
-      const end = new Date(event.end.dateTime);
+      const start = getAllDayDate(event.start.dateTime);
+      const end = getAllDayDate(event.end.dateTime);
       return end >= monthStart && start <= monthEnd;
     });
   }, [oncallEvents, viewAnchorDate]);

@@ -72,8 +72,8 @@ export interface SyncStatus {
 export interface FullCalendarEvent {
   id: string;
   title: string;
-  start: Date;
-  end: Date;
+  start: Date | string; // 全天事件為 YYYY-MM-DD
+  end: Date | string;
   allDay: boolean;
   backgroundColor: string;
   borderColor: string;
