@@ -4,7 +4,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X, MapPin, Clock, User, ExternalLink, Copy, Check } from 'lucide-react';
-import { format, isSameDay } from 'date-fns';
+import { format } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
 import { buildOutlookComposeUrl } from '../outlook';
 import type { CalendarEvent, EventAnchorRect } from '../types/calendar';
@@ -27,24 +27,24 @@ const showAsLabels: Record<string, string> = {
   unknown: '未知',
 };
 
+// 全天事件的日期以事件本身的時區為準：直接取字串裡的年月日，不經瀏覽器時區換算，
+// 否則在其他時區開啟會差一天。固定用中午，避開日光節約切換時不存在的午夜
+function getAllDayDate(dateTime: string, dayOffset = 0): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateTime);
+  if (!match) return new Date(NaN);
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + dayOffset, 12);
+}
+
 // Graph 全天事件的結束時間是隔天 00:00（不含當天），往前推一天才是顯示的結束日；
 // 若結束不在午夜（例如資料不完整），維持原日期不調整
 function getAllDayDisplayEnd(dateTime: string): Date {
-  const end = new Date(dateTime);
-  if (
-    end.getHours() === 0 &&
-    end.getMinutes() === 0 &&
-    end.getSeconds() === 0 &&
-    end.getMilliseconds() === 0
-  ) {
-    end.setDate(end.getDate() - 1);
-  }
-  return end;
+  const endsAtMidnight = /^\d{4}-\d{2}-\d{2}(?:T00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(dateTime);
+  return getAllDayDate(dateTime, endsAtMidnight ? -1 : 0);
 }
 
 // 全天事件只有跨日才需要顯示成起訖「日期區間」
 function isMultiDayAllDay(start: Date, displayEnd: Date): boolean {
-  return displayEnd.getTime() > start.getTime() && !isSameDay(start, displayEnd);
+  return displayEnd.getTime() > start.getTime();
 }
 
 // 格式化日期，失敗時回傳原始字串
@@ -69,7 +69,7 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
     if (!event) return;
     let timeText: string;
     if (event.isAllDay) {
-      const start = new Date(event.start.dateTime);
+      const start = getAllDayDate(event.start.dateTime);
       const end = getAllDayDisplayEnd(event.end.dateTime);
       const startStr = formatDateOr(start, 'yyyy/MM/dd', event.start.dateTime);
       timeText = isMultiDayAllDay(start, end)
@@ -217,7 +217,7 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
   };
 
   // 全天事件只顯示日期，跨日時才需要結束日期
-  const allDayStart = new Date(event.start.dateTime);
+  const allDayStart = getAllDayDate(event.start.dateTime);
   const allDayEnd = getAllDayDisplayEnd(event.end.dateTime);
   const showAllDayRange = isMultiDayAllDay(allDayStart, allDayEnd);
 
