@@ -288,12 +288,40 @@ function App() {
     return filtered;
   }, [calendarData?.calendars, trimmedSearchTerm, users]);
 
-  const searchResultCount = useMemo(() => {
-    if (!isSearchActive) return 0;
-    return Object.entries(filteredCalendars).reduce((total, [email, events]) => (
-      selectedUsers.includes(email) ? total + events.length : total
-    ), 0);
+  const searchResultSummary = useMemo(() => {
+    const summary = {
+      selectedCount: 0,
+      unselectedCount: 0,
+      unselectedEmails: [] as string[],
+    };
+    if (!isSearchActive) return summary;
+
+    Object.entries(filteredCalendars).forEach(([email, events]) => {
+      if (selectedUsers.includes(email)) {
+        summary.selectedCount += events.length;
+      } else {
+        summary.unselectedCount += events.length;
+        summary.unselectedEmails.push(email);
+      }
+    });
+
+    return summary;
   }, [filteredCalendars, isSearchActive, selectedUsers]);
+
+  const searchResultCount = searchResultSummary.selectedCount;
+  const unselectedSearchResultCount = searchResultSummary.unselectedCount;
+  const unselectedSearchEmails = searchResultSummary.unselectedEmails;
+
+  const showUnselectedSearchResults = useCallback(() => {
+    if (unselectedSearchEmails.length === 0) return;
+    const mergedSelectedUsers = [...selectedUsers];
+    unselectedSearchEmails.forEach((email) => {
+      if (!mergedSelectedUsers.includes(email)) {
+        mergedSelectedUsers.push(email);
+      }
+    });
+    handleUserSelectionChange(mergedSelectedUsers);
+  }, [handleUserSelectionChange, selectedUsers, unselectedSearchEmails]);
 
   const clearSearch = useCallback(() => {
     setSearchTerm('');
@@ -658,13 +686,29 @@ function App() {
                   }`}
                 >
                   <span className="rounded-full bg-white/80 px-2 py-0.5 text-xs font-semibold tabular-nums dark:bg-gray-900/60">
-                    {searchResultCount} 筆結果
+                    {searchResultCount} 筆可見結果
                   </span>
                   <span className="min-w-[10rem] flex-1 truncate" title={`搜尋：${trimmedSearchTerm}`}>
                     {searchResultCount > 0
                       ? `符合「${trimmedSearchTerm}」`
-                      : `找不到符合「${trimmedSearchTerm}」的事件`}
+                      : unselectedSearchResultCount > 0
+                        ? `符合「${trimmedSearchTerm}」，但未勾選這些成員`
+                        : `找不到符合「${trimmedSearchTerm}」的事件`}
                   </span>
+                  {unselectedSearchResultCount > 0 && (
+                    <>
+                      <span className="rounded-full bg-white/60 px-2 py-0.5 text-xs font-medium tabular-nums dark:bg-gray-900/40">
+                        另有 {unselectedSearchResultCount} 筆在未勾選的成員
+                      </span>
+                      <button
+                        type="button"
+                        onClick={showUnselectedSearchResults}
+                        className="rounded-full border border-current px-2.5 py-1 text-xs font-medium transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:bg-gray-900/50"
+                      >
+                        顯示這些成員
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={clearSearch}
