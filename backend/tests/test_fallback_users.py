@@ -18,6 +18,7 @@ from app.config import Settings  # noqa: E402
 from app.models.calendar import CalendarEvent, DateTimeInfo, UserInfo  # noqa: E402
 from app.routers.calendars import (  # noqa: E402
     _fallback_users,
+    _resolve_user_emails,
     get_cache_service,
     get_oncall_service,
     get_settings,
@@ -72,6 +73,17 @@ def _client(cached_users=None, oncall_events=None, calendars=None, last_sync=Non
 def test_fallback_users_name_and_color():
     users = _fallback_users(_EMAILS)
     assert [(user.email, user.display_name, user.color) for user in users] == _EXPECTED
+
+
+def test_resolve_user_emails_matches_query_or_settings():
+    settings = Settings(user_emails="alice@example.com,bob@example.com")
+    users = " carol@example.com, ,dave@example.com "
+
+    assert _resolve_user_emails(users, settings) == _QUERY_EMAILS
+    assert _resolve_user_emails(None, settings) == _EMAILS
+    assert _resolve_user_emails("", settings) == _EMAILS
+    assert _resolve_user_emails(" ", settings) == []
+    assert _resolve_user_emails(",,,", settings) == []
 
 
 def test_get_users_empty_cache_returns_fallback():
