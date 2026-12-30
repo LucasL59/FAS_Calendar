@@ -65,6 +65,13 @@ def _users_with_fallback(user_emails: List[str], cached_users: List[UserInfo]) -
     ]
 
 
+def _resolve_user_emails(users: Optional[str], settings: Settings) -> List[str]:
+    """解析 users 查詢參數；未提供時使用設定的使用者清單"""
+    if users:
+        return split_csv(users)
+    return settings.user_email_list
+
+
 def _require_service(service, name: str):
     """服務未初始化時回傳 500，否則回傳服務本身"""
     if service is None:
@@ -102,10 +109,7 @@ async def get_events(
     oncall_service: OnCallService = Depends(get_oncall_service),
 ):
     """取得行事曆事件"""
-    if users:
-        user_emails = split_csv(users)
-    else:
-        user_emails = settings.user_email_list
+    user_emails = _resolve_user_emails(users, settings)
 
     if not user_emails:
         return CalendarEventResponse(
@@ -210,10 +214,7 @@ async def get_availability(
         if start_naive >= end_naive:
             raise HTTPException(status_code=400, detail="開始日期必須早於結束日期")
 
-        if users:
-            user_emails = split_csv(users)
-        else:
-            user_emails = settings.user_email_list
+        user_emails = _resolve_user_emails(users, settings)
 
         if not user_emails:
             return AvailabilityResponse(slots=[], checkedUsers=[])
