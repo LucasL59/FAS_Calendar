@@ -42,6 +42,41 @@ function formatDateOr(date: Date, pattern: string, fallback: string): string {
   }
 }
 
+interface EventTimeRange {
+  isAllDay: boolean;
+  start: Date;
+  end: Date;
+  isMultiDay: boolean;
+  startFallback: string;
+  endFallback: string;
+}
+
+// 統一取得事件起訖與全天跨日判斷，避免複製與顯示各自解析
+function getEventTimeRange(event: CalendarEvent): EventTimeRange {
+  const startFallback = event.start.dateTime;
+  const endFallback = event.end.dateTime;
+  if (event.isAllDay) {
+    const start = getAllDayDate(startFallback);
+    const end = getAllDayDisplayEnd(endFallback);
+    return {
+      isAllDay: true,
+      start,
+      end,
+      isMultiDay: isMultiDayAllDay(start, end),
+      startFallback,
+      endFallback,
+    };
+  }
+  return {
+    isAllDay: false,
+    start: new Date(startFallback),
+    end: new Date(endFallback),
+    isMultiDay: false,
+    startFallback,
+    endFallback,
+  };
+}
+
 export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', anchorRect }: EventDetailModalProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [cardSize, setCardSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -53,17 +88,16 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
   // 複製事件資訊
   const handleCopy = async () => {
     if (!event) return;
+    const timeRange = getEventTimeRange(event);
     let timeText: string;
-    if (event.isAllDay) {
-      const start = getAllDayDate(event.start.dateTime);
-      const end = getAllDayDisplayEnd(event.end.dateTime);
-      const startStr = formatDateOr(start, 'yyyy/MM/dd', event.start.dateTime);
-      timeText = isMultiDayAllDay(start, end)
-        ? `${startStr} - ${formatDateOr(end, 'yyyy/MM/dd', event.end.dateTime)}`
+    if (timeRange.isAllDay) {
+      const startStr = formatDateOr(timeRange.start, 'yyyy/MM/dd', timeRange.startFallback);
+      timeText = timeRange.isMultiDay
+        ? `${startStr} - ${formatDateOr(timeRange.end, 'yyyy/MM/dd', timeRange.endFallback)}`
         : startStr;
     } else {
-      const startStr = format(new Date(event.start.dateTime), 'yyyy/MM/dd HH:mm', { locale: zhTW });
-      const endStr = format(new Date(event.end.dateTime), 'yyyy/MM/dd HH:mm', { locale: zhTW });
+      const startStr = formatDateOr(timeRange.start, 'yyyy/MM/dd HH:mm', timeRange.startFallback);
+      const endStr = formatDateOr(timeRange.end, 'yyyy/MM/dd HH:mm', timeRange.endFallback);
       timeText = `${startStr} - ${endStr}`;
     }
     const text = `${event.subject}\n時間: ${timeText}\n人員: ${event.userName}${event.location?.displayName ? `\n地點: ${event.location.displayName}` : ''}`;
@@ -191,21 +225,7 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
 
   if (!event) return null;
 
-  // 格式化時間
-  const formatDateTime = (dateString: string) => {
-    try {
-      return format(new Date(dateString), 'yyyy/MM/dd (EEEE) HH:mm', {
-        locale: zhTW,
-      });
-    } catch {
-      return dateString;
-    }
-  };
-
-  // 全天事件只顯示日期，跨日時才需要結束日期
-  const allDayStart = getAllDayDate(event.start.dateTime);
-  const allDayEnd = getAllDayDisplayEnd(event.end.dateTime);
-  const showAllDayRange = isMultiDayAllDay(allDayStart, allDayEnd);
+  const timeRange = getEventTimeRange(event);
 
   const isAnchored = Boolean(anchorRect);
 
@@ -260,13 +280,13 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
           <div className="flex items-start gap-3 text-gray-700">
             <Clock className="w-5 h-5 text-gray-400 flex-shrink-0 mt-0.5" />
             <div>
-              {event.isAllDay ? (
+              {timeRange.isAllDay ? (
                 <>
-                  <div>{formatDateOr(allDayStart, 'yyyy/MM/dd (EEEE)', event.start.dateTime)}</div>
-                  {showAllDayRange && (
+                  <div>{formatDateOr(timeRange.start, 'yyyy/MM/dd (EEEE)', timeRange.startFallback)}</div>
+                  {timeRange.isMultiDay && (
                     <>
                       <div className="text-gray-400">至</div>
-                      <div>{formatDateOr(allDayEnd, 'yyyy/MM/dd (EEEE)', event.end.dateTime)}</div>
+                      <div>{formatDateOr(timeRange.end, 'yyyy/MM/dd (EEEE)', timeRange.endFallback)}</div>
                     </>
                   )}
                   <span className="inline-block mt-1 px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded">
@@ -275,9 +295,9 @@ export function EventDetailModal({ event, onClose, highlightColor = '#1a73e8', a
                 </>
               ) : (
                 <>
-                  <div>{formatDateTime(event.start.dateTime)}</div>
+                  <div>{formatDateOr(timeRange.start, 'yyyy/MM/dd (EEEE) HH:mm', timeRange.startFallback)}</div>
                   <div className="text-gray-400">至</div>
-                  <div>{formatDateTime(event.end.dateTime)}</div>
+                  <div>{formatDateOr(timeRange.end, 'yyyy/MM/dd (EEEE) HH:mm', timeRange.endFallback)}</div>
                 </>
               )}
             </div>
