@@ -464,7 +464,7 @@ function App() {
         {/* 右側工具區 */}
         <div className="flex items-center gap-1 sm:gap-2">
           {/* 同步狀態 - 垂直排列縮小，並可立即重試 */}
-          <div className="mr-1 hidden items-center gap-1.5 md:flex">
+          <div className="mr-1 hidden items-center gap-1.5 lg:flex">
             <div className="flex max-w-[10rem] flex-col items-end text-[10px] leading-tight" aria-live="polite">
               <span className="tabular-nums text-gray-400">{syncStatus?.lastSync ? new Date(syncStatus.lastSync).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--'}</span>
               <span className="tabular-nums text-gray-400">{syncBusy ? '同步中' : `${syncStatus?.totalEvents ?? 0}事件/${syncStatus?.totalUsers ?? 0}人`}</span>
