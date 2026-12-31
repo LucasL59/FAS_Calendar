@@ -4,26 +4,12 @@
 
 import { useEffect } from 'react';
 import { X, Keyboard } from 'lucide-react';
+import { KEYBOARD_SHORTCUTS } from '../hooks/useKeyboardShortcuts';
 
 interface KeyboardShortcutsHelpProps {
   isOpen: boolean;
   onClose: () => void;
 }
-
-const SHORTCUTS = [
-  { key: 'T', description: '回到今天' },
-  { key: 'M', description: '切換月視圖' },
-  { key: 'W', description: '切換週視圖' },
-  { key: 'D', description: '切換日視圖' },
-  { key: 'A', description: '切換列表視圖' },
-  { key: '←', description: '上一個時間範圍' },
-  { key: '→', description: '下一個時間範圍' },
-  { key: '[', description: '切換側邊欄' },
-  { key: 'F', description: '開啟空檔查詢' },
-  { key: '/', description: '聚焦搜尋框' },
-  { key: '?', description: '顯示快捷鍵說明' },
-  { key: 'Esc', description: '關閉彈窗 / 取消焦點' },
-];
 
 export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelpProps) {
   // Esc 關閉彈窗
@@ -69,7 +55,7 @@ export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelp
         {/* 快捷鍵列表 */}
         <div className="px-6 py-4 max-h-[60vh] overflow-y-auto">
           <div className="space-y-2">
-            {SHORTCUTS.map((shortcut) => (
+            {KEYBOARD_SHORTCUTS.map((shortcut) => (
               <div
                 key={shortcut.key}
                 className="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-gray-50"

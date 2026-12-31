@@ -6,6 +6,21 @@
 import { useEffect, useCallback } from 'react';
 import type { CalendarApi } from '@fullcalendar/core';
 
+export const KEYBOARD_SHORTCUTS = [
+  { key: 'T', description: '回到今天' },
+  { key: 'M', description: '切換月視圖' },
+  { key: 'W', description: '切換週視圖' },
+  { key: 'D', description: '切換日視圖' },
+  { key: 'A', description: '切換列表視圖' },
+  { key: '←', description: '上一個時間範圍' },
+  { key: '→', description: '下一個時間範圍' },
+  { key: '[', description: '切換側邊欄' },
+  { key: 'F', description: '開啟空檔查詢' },
+  { key: '/', description: '聚焦搜尋框' },
+  { key: '?', description: '顯示快捷鍵說明' },
+  { key: 'Esc', description: '關閉彈窗 / 取消焦點' },
+] as const;
+
 interface KeyboardShortcutsOptions {
   calendarApi: CalendarApi | null;
   onViewChange: (view: 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay' | 'listWeek') => void;
@@ -17,18 +32,7 @@ interface KeyboardShortcutsOptions {
 }
 
 /**
- * 快捷鍵說明
- * - T: 回到今天
- * - M: 切換月視圖
- * - W: 切換週視圖
- * - D: 切換日視圖
- * - A: 切換列表視圖
- * - ←: 上一個時間範圍
- * - →: 下一個時間範圍
- * - [: 收合/展開側邊欄
- * - F: 開啟空檔查詢
- * - /: 聚焦搜尋框
- * - ?: 顯示快捷鍵說明
+ * 快捷鍵說明與說明彈窗共用 KEYBOARD_SHORTCUTS 定義。
  */
 export function useKeyboardShortcuts({
   calendarApi,
