@@ -79,6 +79,23 @@ function lightenColor(hex: string, ratio = 0.8): string {
     .join('')}`;
 }
 
+const morePopoverTimeFormatter = new Intl.DateTimeFormat('zh-TW', {
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+function formatMorePopoverTimeRange(eventApi: EventApi): string | null {
+  if (eventApi.allDay || !eventApi.start || Number.isNaN(eventApi.start.getTime())) {
+    return null;
+  }
+  const startLabel = morePopoverTimeFormatter.format(eventApi.start);
+  if (!eventApi.end || Number.isNaN(eventApi.end.getTime())) {
+    return startLabel;
+  }
+  return `${startLabel} – ${morePopoverTimeFormatter.format(eventApi.end)}`;
+}
+
 interface BuildFullCalendarEventOptions {
   id: string;
   event: CalendarEvent;
@@ -699,6 +716,8 @@ export function CalendarView({
           const textColor = arg.event.textColor || '#ffffff';
           const isMonthView = arg.view.type === 'dayGridMonth';
           const showDot = !arg.event.allDay && isMonthView;
+          const showTime =
+            !arg.event.allDay && Boolean(arg.timeText) && arg.view.type.startsWith('timeGrid');
 
           if (arg.event.extendedProps.isHoliday) {
             return (
@@ -722,6 +741,11 @@ export function CalendarView({
                 </span>
               )}
               <div className="event-chip-body">
+                {showTime && (
+                  <span className="fc-event-time tabular-nums">
+                    {arg.timeText}
+                  </span>
+                )}
                 {userName && (
                   <span className="event-chip-user">
                     {userName}
@@ -856,6 +880,7 @@ function CustomMorePopover({ data, onClose, onEventSelect, onPositionSettled }: 
           const bg = eventApi.backgroundColor || '#1a73e8';
           const textColor = eventApi.textColor || '#fff';
           const userName = eventApi.extendedProps?.userName as string | undefined;
+          const timeLabel = formatMorePopoverTimeRange(eventApi);
           return (
             <button
               key={eventApi.id + eventApi.start?.toISOString()}
@@ -875,6 +900,11 @@ function CustomMorePopover({ data, onClose, onEventSelect, onPositionSettled }: 
               className="w-full text-left rounded-xl px-3 py-2 flex flex-col gap-1"
               style={{ backgroundColor: bg, color: textColor }}
             >
+              {timeLabel && (
+                <span className="text-[11px] font-medium opacity-90 tabular-nums whitespace-nowrap">
+                  {timeLabel}
+                </span>
+              )}
               {userName && <span className="text-[11px] font-semibold opacity-90">{userName}</span>}
               <span className="text-sm font-semibold truncate">{eventApi.title}</span>
             </button>
