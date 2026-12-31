@@ -33,6 +33,71 @@ interface UserSelectorProps {
   onUserColorChange?: (email: string, color: string) => void;
 }
 
+interface SwitchButtonProps {
+  checked: boolean;
+  onClick: () => void;
+  borderClassName: string;
+  checkedColor: string;
+  label: string;
+}
+
+function SwitchButton({
+  checked,
+  onClick,
+  borderClassName,
+  checkedColor,
+  label,
+}: SwitchButtonProps) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      className="flex w-full items-center gap-3 px-3 py-1.5 rounded-r-full cursor-pointer hover:bg-gray-100 transition-colors text-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
+      onClick={onClick}
+    >
+      <span
+        aria-hidden="true"
+        className={`w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${borderClassName}`}
+        style={{ backgroundColor: checked ? checkedColor : 'transparent' }}
+      >
+        {checked && <Check className="w-3 h-3 text-white stroke-[3]" />}
+      </span>
+      <span className="flex-1 min-w-0 text-gray-700 font-medium">{label}</span>
+    </button>
+  );
+}
+
+interface DateEventListProps {
+  events: CalendarEvent[];
+  dateWidthClassName: string;
+  formatSubject?: (subject: string) => string;
+}
+
+function DateEventList({
+  events,
+  dateWidthClassName,
+  formatSubject = (subject) => subject,
+}: DateEventListProps) {
+  return (
+    <div className="mt-2 pl-10 pr-2 space-y-1">
+      {events.slice(0, 5).map((event) => (
+        <div
+          key={event.id}
+          className="text-xs text-gray-500 flex gap-2 items-center py-0.5 hover:text-gray-800 transition-colors"
+        >
+          <span className={`font-medium ${dateWidthClassName} text-right flex-shrink-0`}>
+            {format(getAllDayDate(event.start.dateTime), 'M/d', { locale: zhTW })}
+          </span>
+          <span className="truncate" title={event.subject}>
+            {formatSubject(event.subject)}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function UserSelector({
   users,
   selectedUsers,
@@ -226,96 +291,45 @@ export function UserSelector({
         </div>
 
         {!isPersonalCollapsed && onToggleHolidays && (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={showHolidays}
-            className="flex w-full items-center gap-3 px-3 py-1.5 rounded-r-full cursor-pointer hover:bg-gray-100 transition-colors text-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
+          <SwitchButton
+            checked={showHolidays}
             onClick={onToggleHolidays}
-          >
-            <span
-              aria-hidden="true"
-              className="w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 border-emerald-500"
-              style={{ backgroundColor: showHolidays ? '#10b981' : 'transparent' }}
-            >
-              {showHolidays && <Check className="w-3 h-3 text-white stroke-[3]" />}
-            </span>
-            <span className="flex-1 min-w-0 text-gray-700 font-medium">台灣節日</span>
-          </button>
+            borderClassName="border-emerald-500"
+            checkedColor="#10b981"
+            label="台灣節日"
+          />
         )}
 
         {!isPersonalCollapsed && onToggleLunar && (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={showLunar}
-            className="flex w-full items-center gap-3 px-3 py-1.5 rounded-r-full cursor-pointer hover:bg-gray-100 transition-colors text-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
+          <SwitchButton
+            checked={showLunar}
             onClick={onToggleLunar}
-          >
-            <span
-              aria-hidden="true"
-              className="w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 border-amber-500"
-              style={{ backgroundColor: showLunar ? '#f59e0b' : 'transparent' }}
-            >
-              {showLunar && <Check className="w-3 h-3 text-white stroke-[3]" />}
-            </span>
-            <span className="flex-1 min-w-0 text-gray-700 font-medium">農曆日期</span>
-          </button>
+            borderClassName="border-amber-500"
+            checkedColor="#f59e0b"
+            label="農曆日期"
+          />
         )}
 
         {!isPersonalCollapsed && onToggleOncall && (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={showOncall}
-            className="flex w-full items-center gap-3 px-3 py-1.5 rounded-r-full cursor-pointer hover:bg-gray-100 transition-colors text-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
+          <SwitchButton
+            checked={showOncall}
             onClick={onToggleOncall}
-          >
-            <span
-              aria-hidden="true"
-              className="w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 border-indigo-500"
-              style={{ backgroundColor: showOncall ? '#6366f1' : 'transparent' }}
-            >
-              {showOncall && <Check className="w-3 h-3 text-white stroke-[3]" />}
-            </span>
-            <span className="flex-1 min-w-0 text-gray-700 font-medium">值班紀錄</span>
-          </button>
+            borderClassName="border-indigo-500"
+            checkedColor="#6366f1"
+            label="值班紀錄"
+          />
         )}
 
         {!isPersonalCollapsed && showHolidays && holidays.length > 0 && (
-          <div className="mt-2 pl-10 pr-2 space-y-1">
-            {holidays.slice(0, 5).map((holiday) => (
-              <div
-                key={holiday.id}
-                className="text-xs text-gray-500 flex gap-2 items-center py-0.5 hover:text-gray-800 transition-colors"
-              >
-                <span className="font-medium w-10 text-right flex-shrink-0">
-                  {format(getAllDayDate(holiday.start.dateTime), 'M/d', { locale: zhTW })}
-                </span>
-                <span className="truncate" title={holiday.subject}>
-                  {holiday.subject}
-                </span>
-              </div>
-            ))}
-          </div>
+          <DateEventList events={holidays} dateWidthClassName="w-10" />
         )}
 
         {!isPersonalCollapsed && showOncall && oncallEvents.length > 0 && (
-          <div className="mt-2 pl-10 pr-2 space-y-1">
-            {oncallEvents.slice(0, 5).map((shift) => (
-              <div
-                key={shift.id}
-                className="text-xs text-gray-500 flex gap-2 items-center py-0.5 hover:text-gray-800 transition-colors"
-              >
-                <span className="font-medium w-12 text-right flex-shrink-0">
-                  {format(getAllDayDate(shift.start.dateTime), 'M/d', { locale: zhTW })}
-                </span>
-                <span className="truncate" title={shift.subject}>
-                  {shift.subject.replace(/^值班｜/, '')}
-                </span>
-              </div>
-            ))}
-          </div>
+          <DateEventList
+            events={oncallEvents}
+            dateWidthClassName="w-12"
+            formatSubject={(subject) => subject.replace(/^值班｜/, '')}
+          />
         )}
       </div>
       {onUserColorChange && customColorTarget && (
