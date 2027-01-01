@@ -330,6 +330,31 @@ function App() {
 
   const sidebarContent = useMemo(() => (
     <>
+      <div className="px-4 mb-4 space-y-2 sm:hidden">
+        <button
+          type="button"
+          onClick={() => {
+            setShowAvailabilityFinder(true);
+            setSidebarOpen(false);
+          }}
+          className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-gray-300 hover:bg-gray-100 text-gray-600 rounded-full text-sm font-medium transition-colors"
+        >
+          <Clock className="w-4 h-4" />
+          <span>尋找空檔</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            openOutlookCompose();
+            setSidebarOpen(false);
+          }}
+          className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-sm font-medium shadow-sm hover:shadow transition-all"
+        >
+          <Plus className="w-4 h-4" />
+          <span>建立</span>
+        </button>
+      </div>
+
       <div className="px-4 mb-6">
         <MiniMonthCalendar
           anchorDate={viewAnchorDate}
